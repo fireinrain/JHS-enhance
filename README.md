@@ -344,9 +344,12 @@ window.show.ok('操作成功');                     // Toast 通知
 
 ## 项目赞助
 
-感谢 DartNode 提供的免费 VPS测试 :)
-[![Powered by DartNode](https://dartnode.com/branding/DN-Open-Source-sm.png)](https://dartnode.com "Powered by DartNode - Free VPS for Open Source")
+[//]: # (感谢 DartNode 提供的免费 VPS测试 :&#41;)
 
+[//]: # ([![Powered by DartNode]&#40;https://dartnode.com/branding/DN-Open-Source-sm.png&#41;]&#40;https://dartnode.com "Powered by DartNode - Free VPS for Open Source"&#41;)
+感谢 DartNode 提供的免费 VPS 测试 :)
+
+[![Powered by DartNode](./dartnode.png)](https://dartnode.com "Powered by DartNode - Free VPS for Open Source")
 ## License
 
 MIT
