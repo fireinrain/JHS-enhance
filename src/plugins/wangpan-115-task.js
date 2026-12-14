@@ -17,25 +17,26 @@ class WangPan115TaskPlugin extends BasePlugin {
         return "WangPan115TaskPlugin";
     }
     async handle() {
-        $(".buttons button[data-clipboard-text*='magnet:']").each(((i, el) => {
+        $(".buttons button[data-clipboard-text^='magnet:'], .buttons button[data-clipboard-text^='ed2k:']").each(((i, el) => {
             const $copyBtn = $(el);
-            const magnet = $copyBtn.attr("data-clipboard-text");
+            const link = $copyBtn.attr("data-clipboard-text");
+            const isMagnet = link.startsWith("magnet:");
             $copyBtn.css("margin-right", (parseInt($copyBtn.css("margin-right")) - 4) + "px");
             const $downloadBtn = $copyBtn.siblings("a.button, button").first();
             if ($downloadBtn.length) {
                 $downloadBtn.css("margin-right", (parseInt($downloadBtn.css("margin-right")) + 3) + "px");
             }
-            $("<button>").text("验车").addClass("button is-small").attr("style", "background-color:#2b6cb0 !important;color:#fff !important;border:none !important;cursor:pointer;border-radius:4px;font-size:12px;padding:2px 8px;").click((event => {
+            isMagnet && $("<button>").text("验车").addClass("button is-small").attr("style", "background-color:#2b6cb0 !important;color:#fff !important;border:none !important;cursor:pointer;border-radius:4px;font-size:12px;padding:2px 8px;").click((event => {
                 event.stopPropagation();
                 event.preventDefault();
-                this.getBean("MagnetHubPlugin").checkWhatslink(magnet);
+                this.getBean("MagnetHubPlugin").checkWhatslink(link);
             })).appendTo($copyBtn.parent());
             $("<button>").text("115离线下载").addClass("button is-small").attr("style", "background-color:#4a90e2 !important;color:#fff !important;border:none !important;cursor:pointer;border-radius:4px;font-size:12px;padding:2px 8px;").click((async event => {
                 event.stopPropagation();
                 event.preventDefault();
                 let loadObj = loading();
                 try {
-                    await this.handleAddTask(magnet);
+                    await this.handleAddTask(link);
                 } catch (e) {
                     show.error("发生错误:" + e);
                     console.error(e);
