@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JHS-enhance
 // @namespace    JHS-enhance
-// @version      3.3.19
+// @version      3.3.21
 // @author       xiebro,fireinrain
 // @description  Jav-鉴黄师 增强脚本。列表页：作品状态标签、一键筛选、新作品检测、演员黑名单过滤；详情页：磁力链接高亮、DMM 多画质预览视频、标题翻译、整合字幕搜索（迅雷+SubTitleCat）并支持 115 直传、多源预览图（javfree/projectjav/javstore）含来源切换；数据：115 网盘目录匹配与多目录选择、云盘备份/恢复、跨 Tab 同步；其他：自动翻页、分类折叠、Top250、以图识图、热门榜单、评论查看、相关清单。支持 JavDB / JavBus / JavSee / SeeJav / FC2 / JavTrailers
 // @license      MIT
@@ -1923,6 +1923,294 @@ System.register("./__entry.js", ['jquery', 'localforage', 'toastify-js', 'blueim
       };
       const apiUrl = "https://jdforrepam.com/api";
         const normalizeCoverUrl = (url) => String(url || "").replace(/https:\/\/.*?\/rhe951l4q/g, "https://c0.jdbstatic.com");
+        const deviceApiHost = "jdforrepam.com";
+        const deviceApiKeyId = "zgderkluz0";
+        const deviceSignBlock1 = "5307070e02520e03530e530e04530200005355550052000f050402000453535753065350000e0300500703040e0e040404040502520706015407500e07045400";
+        const deviceSignBlock2 = "396d6d6468386469396439646e39686a6a393f3f6a386a656f6e686a6e39393d396c393a6a64696a3a6d696e64646e6e6e6e6f68386d6c6b3e6d3a646d6e3e6a";
+        const deviceNonceChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+        const deviceStorageKey = "jhs_jd_device_v2";
+        const SHA256_K = new Uint32Array([
+            1116352408,
+            1899447441,
+            3049323471,
+            3921009573,
+            961987163,
+            1508970993,
+            2453635748,
+            2870763221,
+            3624381080,
+            310598401,
+            607225278,
+            1426881987,
+            1925078388,
+            2162078206,
+            2614888103,
+            3248222580,
+            3835390401,
+            4022224774,
+            264347078,
+            604807628,
+            770255983,
+            1249150122,
+            1555081692,
+            1996064986,
+            2554220882,
+            2821834349,
+            2952996808,
+            3210313671,
+            3336571891,
+            3584528711,
+            113926993,
+            338241895,
+            666307205,
+            773529912,
+            1294757372,
+            1396182291,
+            1695183700,
+            1986661051,
+            2177026350,
+            2456956037,
+            2730485921,
+            2820302411,
+            3259730800,
+            3345764771,
+            3516065817,
+            3600352804,
+            4094571909,
+            275423344,
+            430227734,
+            506948616,
+            659060556,
+            883997877,
+            958139571,
+            1322822218,
+            1537002063,
+            1747873779,
+            1955562222,
+            2024104815,
+            2227730452,
+            2361852424,
+            2428436474,
+            2756734187,
+            3204031479,
+            3329325298
+        ]);
+        const SHA256_INIT = new Uint32Array([
+            1779033703,
+            3144134277,
+            1013904242,
+            2773480762,
+            1359893119,
+            2600822924,
+            528734635,
+            1541459225
+        ]);
+        let deviceCredentials = null;
+        let deviceLoaded = false;
+        let devicePromise = null;
+        const utf8Bytes = (text) => new TextEncoder().encode(text);
+        const concatBytes = (...parts) => {
+            const total = parts.reduce((sum, part) => sum + part.length, 0);
+            const out = new Uint8Array(total);
+            let offset = 0;
+            for (const part of parts) {
+                out.set(part, offset);
+                offset += part.length;
+            }
+            return out;
+        };
+        const hexToBytes = (hex) => {
+            const out = new Uint8Array(hex.length / 2);
+            for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+            return out;
+        };
+        const bytesToHex = (bytes) => {
+            let out = "";
+            for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, "0");
+            return out;
+        };
+        const rotr = (value, bits) => (value >>> bits | value << 32 - bits) >>> 0;
+        const sha256Bytes = (data) => {
+            const bitLength = data.length * 8;
+            const paddedLength = data.length + 9 + 63 >> 6 << 6;
+            const padded = new Uint8Array(paddedLength);
+            padded.set(data);
+            padded[data.length] = 128;
+            const view = new DataView(padded.buffer);
+            view.setUint32(paddedLength - 8, Math.floor(bitLength / 4294967296), false);
+            view.setUint32(paddedLength - 4, bitLength >>> 0, false);
+            const hash = new Uint32Array(SHA256_INIT);
+            const words = new Uint32Array(64);
+            for (let offset = 0; offset < paddedLength; offset += 64) {
+                for (let i = 0; i < 16; i++) words[i] = view.getUint32(offset + i * 4, false);
+                for (let i = 16; i < 64; i++) {
+                    const w15 = words[i - 15];
+                    const w2 = words[i - 2];
+                    const s0 = (rotr(w15, 7) ^ rotr(w15, 18) ^ w15 >>> 3) >>> 0;
+                    const s1 = (rotr(w2, 17) ^ rotr(w2, 19) ^ w2 >>> 10) >>> 0;
+                    words[i] = words[i - 16] + s0 + words[i - 7] + s1 >>> 0;
+                }
+                let a = hash[0], b = hash[1], c = hash[2], d = hash[3], e = hash[4], f = hash[5], g = hash[6],
+                    h = hash[7];
+                for (let i = 0; i < 64; i++) {
+                    const S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+                    const ch = (e & f ^ ~e & g) >>> 0;
+                    const temp1 = h + S1 + ch + SHA256_K[i] + words[i] >>> 0;
+                    const S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+                    const maj = (a & b ^ a & c ^ b & c) >>> 0;
+                    const temp2 = S0 + maj >>> 0;
+                    h = g;
+                    g = f;
+                    f = e;
+                    e = d + temp1 >>> 0;
+                    d = c;
+                    c = b;
+                    b = a;
+                    a = temp1 + temp2 >>> 0;
+                }
+                hash[0] = hash[0] + a >>> 0;
+                hash[1] = hash[1] + b >>> 0;
+                hash[2] = hash[2] + c >>> 0;
+                hash[3] = hash[3] + d >>> 0;
+                hash[4] = hash[4] + e >>> 0;
+                hash[5] = hash[5] + f >>> 0;
+                hash[6] = hash[6] + g >>> 0;
+                hash[7] = hash[7] + h >>> 0;
+            }
+            const out = new Uint8Array(32);
+            const outView = new DataView(out.buffer);
+            for (let i = 0; i < 8; i++) outView.setUint32(i * 4, hash[i], false);
+            return out;
+        };
+        const hmacSha256Hex = (keyBytes, msgBytes) => {
+            let key = keyBytes;
+            if (key.length > 64) key = sha256Bytes(key);
+            const innerPad = new Uint8Array(64);
+            const outerPad = new Uint8Array(64);
+            for (let i = 0; i < 64; i++) {
+                const b = i < key.length ? key[i] : 0;
+                innerPad[i] = b ^ 54;
+                outerPad[i] = b ^ 92;
+            }
+            const inner = sha256Bytes(concatBytes(innerPad, msgBytes));
+            return bytesToHex(sha256Bytes(concatBytes(outerPad, inner)));
+        };
+        const deviceApiSignV2 = (message) => {
+            const inner = sha256Bytes(concatBytes(hexToBytes(deviceSignBlock1), utf8Bytes(message)));
+            return bytesToHex(sha256Bytes(concatBytes(hexToBytes(deviceSignBlock2), inner)));
+        };
+        const makeNonce = () => {
+            const random = new Uint32Array(24);
+            const cryptoObj = typeof crypto !== "undefined" && crypto.getRandomValues ? crypto : window.crypto;
+            cryptoObj.getRandomValues(random);
+            let out = "";
+            for (let i = 0; i < random.length; i++) out += deviceNonceChars[random[i] % deviceNonceChars.length];
+            return out;
+        };
+        const loadStoredDevice = () => {
+            if (deviceLoaded) return deviceCredentials;
+            deviceLoaded = true;
+            try {
+                const stored = localStorage.getItem(deviceStorageKey);
+                if (!stored) return null;
+                const parsed = JSON.parse(stored);
+                if (parsed && typeof parsed.device_id === "string" && parsed.device_id && typeof parsed.device_secret === "string" && parsed.device_secret) deviceCredentials = parsed;
+            } catch (error) {
+                console.warn("JHS: 读取设备凭证失败，将重新注册。", error);
+            }
+            return deviceCredentials;
+        };
+        const clearStoredDevice = () => {
+            deviceCredentials = null;
+            deviceLoaded = true;
+            try {
+                localStorage.removeItem(deviceStorageKey);
+            } catch (error) {
+                console.warn("JHS: 清除设备凭证失败。", error);
+            }
+        };
+        const registerDevice = async () => {
+            const bodyObj = {
+                platform: "android",
+                app_version: "official",
+                app_version_number: "1.9.44"
+            };
+            const body = JSON.stringify(bodyObj);
+            const bodyBytes = utf8Bytes(body);
+            const ts = String(Math.floor(Date.now() / 1e3));
+            const nonce = makeNonce();
+            const canonical = ["JD2", "POST", "/api/v2/devices", "", bytesToHex(sha256Bytes(bodyBytes)), ts, nonce, deviceApiKeyId].join("\n");
+            const sign = deviceApiSignV2(canonical);
+            const data = await gmHttp.post(`https://${deviceApiHost}/api/v2/devices`, bodyObj, {
+                Accept: "application/json",
+                "X-JD-Key": deviceApiKeyId,
+                "X-JD-Ts": ts,
+                "X-JD-Nonce": nonce,
+                "X-JD-Sign": sign
+            });
+            if (!data || !data.success || !data.data || !data.data.device_id || !data.data.device_secret) {
+                const detail = [data && data.action, data && data.message].filter(Boolean).join(" ");
+                throw new Error(detail || "注册设备失败");
+            }
+            return {
+                device_id: data.data.device_id,
+                device_secret: data.data.device_secret
+            };
+        };
+        const getDeviceCredentials = async (forceRefresh = false) => {
+            if (forceRefresh) clearStoredDevice();
+            else {
+                const stored = loadStoredDevice();
+                if (stored) return stored;
+            }
+            if (!devicePromise) devicePromise = registerDevice().then(((credentials) => {
+                deviceCredentials = credentials;
+                deviceLoaded = true;
+                localStorage.setItem(deviceStorageKey, JSON.stringify(credentials));
+                return credentials;
+            })).finally((() => {
+                devicePromise = null;
+            }));
+            return devicePromise;
+        };
+        const createSignedHeaders = async (method, url, body = null, forceRefresh = false) => {
+            const credentials = await getDeviceCredentials(forceRefresh);
+            const parsedUrl = new URL(url);
+            const apiIndex = parsedUrl.pathname.indexOf("/api/");
+            const apiPath = apiIndex >= 0 ? parsedUrl.pathname.slice(apiIndex) : parsedUrl.pathname;
+            const query = parsedUrl.search.startsWith("?") ? parsedUrl.search.slice(1) : "";
+            const bodyHash = bytesToHex(sha256Bytes(body === null ? new Uint8Array(0) : utf8Bytes(body)));
+            const ts = String(Math.floor(Date.now() / 1e3));
+            const nonce = makeNonce();
+            const canonical = ["JD2", method.toUpperCase(), apiPath, query, bodyHash, ts, nonce, credentials.device_id].join("\n");
+            const sign = hmacSha256Hex(utf8Bytes(credentials.device_secret), utf8Bytes(canonical));
+            return {
+                "X-JD-Device": credentials.device_id,
+                "X-JD-Ts": ts,
+                "X-JD-Nonce": nonce,
+                "X-JD-Sign": sign
+            };
+        };
+        const signedGet = async (url) => {
+            const request = async (forceRefresh = false) => {
+                const headers = {
+                    Accept: "application/json",
+                    ...await createSignedHeaders("GET", url, null, forceRefresh)
+                };
+                return gmHttp.get(url, null, headers);
+            };
+            let res = await request(false);
+            if (!res || !res.success) {
+                const action = res && res.action ? res.action : "";
+                if (action === "InvalidSignature" || action === "DeviceExpired") res = await request(true);
+            }
+            if (!res || !res.success) {
+                const action = res && res.action ? res.action : "";
+                const message = res && res.message ? res.message : "未知错误";
+                throw new Error(`API返回错误: ${action || "未知错误"} ${message}`);
+            }
+            return res;
+        };
       function buildSignature() {
         const curr = Math.floor(Date.now() / 1e3), stored_sign = localStorage.getItem("jhs_jdsignature");
         if (stored_sign) {
@@ -1937,14 +2225,13 @@ System.register("./__entry.js", ['jquery', 'localforage', 'toastify-js', 'blueim
       }
       const javDbApi = {
         getReviews: async (movieId, pageNum = 1, pageSize = 20) => {
-          let url = `${apiUrl}/v1/movies/${movieId}/reviews`, headers = {
-            jdSignature: await buildSignature()
-          };
-          return (await gmHttp.get(url, {
+            const queryString = new URLSearchParams({
+                sort_by: "hotly",
             page: pageNum,
-            sort_by: "hotly",
             limit: pageSize
-          }, headers)).data.reviews;
+            }).toString();
+            let url = `${apiUrl}/v1/movies/${movieId}/reviews?${queryString}`;
+            return (await signedGet(url)).data.reviews;
         },
         searchMovie: async (keyword) => {
           let url = `${apiUrl}/v2/search`, headers = {
@@ -1990,10 +2277,13 @@ System.register("./__entry.js", ['jquery', 'localforage', 'toastify-js', 'blueim
           };
         },
         related: async (movieId, page = 1, limit = 20) => {
-          let url = `${apiUrl}/v1/lists/related?movie_id=${movieId}&page=${page}&limit=${limit}`, headers = {
-            jdSignature: await buildSignature()
-          };
-          const res = await gmHttp.get(url, null, headers), dataList = [];
+            const queryString = new URLSearchParams({
+                movie_id: movieId,
+                page,
+                limit
+            }).toString();
+            let url = `${apiUrl}/v1/lists/related?${queryString}`;
+            const res = await signedGet(url), dataList = [];
           res.data.lists.forEach(((item) => {
             dataList.push({
               relatedId: item.id,
