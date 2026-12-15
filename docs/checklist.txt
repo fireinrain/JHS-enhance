@@ -1,0 +1,594 @@
+让我先全面了解项目结构和关键代码，再给出分析报告。
+
+
+The user wants me to do a thorough code review of the project and provide a detailed optimization report. Let me systematically explore the codebase to understand the architecture and identify areas for improvement.
+
+Let me start by exploring the project structure and key files.
+
+Let me systematically read the key files to understand the architecture. I'll start with the core files and then the plugins.
+
+Let me continue reading the main.js file and then explore more key files.
+
+Let me continue reading more of the main.js and then explore the key plugins and core files.
+
+Let me continue reading main.js to see the plugin initialization part, and also read the key core files.
+
+Now let me examine the key core files and some complex plugins to find optimization opportunities.
+
+
+
+<｜DSML｜tool_calls>
+<｜DSML｜invoke name="Read">
+<｜DSML｜parameter name="file_path" string="true">/Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/core/base-plugin.js</｜DSML｜parameter>
+<｜DSML｜parameter name="limit" string="false">250</｜DSML｜parameter>
+</｜DSML｜invoke>
+</｜DSML｜tool_calls>
+
+Now let me look at some of the heavier plugins, especially wangpan-115.js and wangpan-115-task.js which we've been working on:
+
+Let me continue reading the wangpan-115.js file to see the matching logic:
+
+Let me continue reading the rest of wangpan-115.js to see the searchFiles, codeParse, autoRenameFiles:
+
+好的，让我先全面了解项目的代码结构和内容，然后给你一份详细的优化报告
+The user wants me to analyze the project code thoroughly and provide detailed optimization suggestions. Let me start by exploring the project structure to understand the codebase, then provide a comprehensive report.
+
+Let me explore the src directory structure more thoroughly.
+
+Let me now read all the source files. I'll start with the core files and then move to plugins.
+
+Hmm, the glob didn't find anything. Let me try a different approach.
+
+Let me continue reading the remaining important files.
+
+Now let me read the key plugin files, especially wangpan-115.js, setting.js, detail-page.js, and the task-related files.
+
+Now let me read the setting.js file and some other important plugins to get a comprehensive view.
+
+Let me read the setting.js file in chunks.
+
+The setting.js file is too large. Let me read it in smaller chunks.
+
+This is strange - 200 lines should be under 64KB. Let me try with 100 lines.
+
+Let me continue reading the setting.js file to find the 115-related settings and the rest of the file.
+
+I've now read a significant portion of the codebase. Let me also quickly look at a few more files to be thorough, then compile the analysis report.
+
+Now let me look at a few more files to complete the picture - the task plugin, list-page, and some other key plugins.
+
+好的，我来对项目进行全面的代码分析。先看看项目结构和主要代码文件
+用户想要我对项目代码进行详细分析，找出可以优化的地方，并给出详细的报告。让我先看看项目结构和主要代码文件。
+
+Let me explore the src directory structure more carefully.
+
+Now let me read the core files to understand the architecture:
+
+
+Now let me read the core files to understand the architecture, then the main plugins.
+
+Let me continue reading the main.js file and other key files to get a complete picture of the project.
+
+Now let me read the key plugins to understand patterns and potential issues
+Now let me read some of the key plugin files to understand the code patterns and potential issues.
+
+The setting.js file is too large. Let me read it in chunks.
+
+Let me continue reading more files to get a comprehensive picture.
+
+Now let me read some more plugin files to understand the patterns and find more issues.
+
+Let me now read some more files to complete the picture - including the setting.js file (which is too large) and some other important plugins.
+
+Let me look at a few more files to understand the full picture of the project.
+
+Now I have a good understanding of the codebase. Let me also check for the setting.js file to see how it's structured, and look at the package.json for build configuration.
+
+Now let me read the vite.config.mjs file and look at a few more key files to complete the picture.
+
+好的，让我先全面了解项目结构和代码，然后给出详细的优化分析报告
+The user wants me to analyze the project code in detail and provide a report on where there are optimization opportunities. Let me start by understanding the project structure and then dive into the code.
+
+Let me first explore the project structure and then analyze the code.
+
+Let me explore the project structure more thoroughly, especially the src directory.
+
+Let me now read the core files and the main plugins to understand the codebase comprehensively.
+
+Let me continue reading the key files to understand the project better. I need to read the remaining core files and the main plugins.
+
+Now let me read the key plugins - especially wangpan-115.js, setting.js, and a few other core plugins to understand the patterns and potential issues.
+
+The setting.js file is too large to read at once. Let me read it in chunks.
+
+Let me continue reading the wangpan-115.js file to see the rest of the code, and also read some other plugins to understand patterns better.
+
+The setting.js file is too large. Let me read it in smaller chunks.
+
+Let me now read some more key plugins to understand patterns and potential issues.
+
+Let me now read the setting.js file in smaller chunks, and also check a few more core plugins to understand patterns.
+
+Now I have a comprehensive understanding of the project. Let me also look at a few more files to understand the full picture, especially some plugins that might have issues.
+
+Now I have a thorough understanding of the project. Let me also check the vite config and some other files.
+
+Now I have a comprehensive understanding of the project. Let me compile the analysis report.
+
+This is a Tampermonkey (油猴) user script called "JHS-enhance" (Jav-鉴黄师), built with Vite + vite-plugin-monkey. It's a complex script that enhances JavDB and JavBus websites with features like 115 cloud disk integration, video preview, subtitle search, actress info, etc.
+
+Let me analyze the codebase for optimization opportunities across multiple dimensions:
+
+1. Architecture & Code Organization
+2. Performance
+3. Code Quality
+4. Error Handling
+5. Security
+6. Maintainability
+7. Specific issues in key files
+
+Key observations:
+
+1. **Architecture**: Plugin-based with `PluginManager` and `BasePlugin`. The architecture is reasonable but has issues.
+
+2. **Code Quality Issues**:
+   - `globals.js` has a top-level `await` which is only valid in ES modules
+   - `constants.js` has Babel-style helper functions (`__defProp`, `__typeError`, `__publicField`, `__privateMethod`) which suggests the code is compiled/bundled, not clean source code
+   - The `setting.js` file is extremely large (likely 1000+ lines) - should be split
+   - `wangpan-115.js` handles both cookie management, matching, and renaming - violating Single Responsibility Principle
+   - Many plugins have duplicated code patterns (e.g., `formatSize` appears in multiple places)
+   - `main.js` has a lot of global initialization code mixed together
+
+3. **Performance Issues**:
+   - `loopDetector` uses `setInterval` with potentially very frequent polling (20ms intervals)
+   - Multiple `MutationObserver` instances could conflict
+   - `getPageInfo()` is called repeatedly in many places
+   - The `cache` in `ListPagePlugin` uses localStorage directly instead of IndexedDB
+   - `copyObj` uses `JSON.parse(JSON.stringify())` - slow for large objects
+   - `wangpan-115.js` `_searchFilesWithPhase` searches twice - could be optimized
+
+4. **Error Handling**:
+   - Many `try/catch` blocks just log without proper recovery
+   - `show.error` is used inconsistently
+   - Some async functions don't return proper error states
+
+5. **Security**:
+   - Cookie values stored in localStorage
+   - CSP bypasses with inline styles
+   - `unsafeWindow` usage
+
+6. **Specific Issues**:
+   - `wangpan-115.js` autoRenameFiles: The `YES` import is missing from the import statement
+   - `codeParse` regex could be more robust
+   - `extractNumberPart` is defined at module level outside the class
+   - `_searchFilesWithPhase` has duplicate `var _a2` pattern (compiled output)
+   - `setting.js` has massive HTML template strings inline
+
+Let me write a comprehensive report.
+
+Now I have enough information to write a comprehensive analysis report. Let me organize my findings.
+现在我已经对项目有了全面的了解，下面给出详细的代码分析优化报告。
+
+---
+
+# JHS-enhance 项目代码分析优化报告
+
+## 一、项目概览
+
+这是一个基于 Vite + vite-plugin-monkey 的油猴脚本（Tampermonkey），用于增强 JavDB/JavBus 等网站。采用插件化架构，包含 40+ 个插件，核心功能涵盖 115 网盘集成、预览视频、字幕搜索、演员信息、数据备份等。
+
+---
+
+## 二、架构层面优化建议
+
+### 2.1 插件职责过重，违反单一职责原则 ⚠️ 高优先级
+
+**问题文件：** [wangpan-115.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js)
+
+当前 `WangPan115MatchPlugin` 一个类承担了以下职责：
+- 115 登录状态检测
+- 列表页匹配标签展示
+- 详情页匹配表格展示
+- 文件重命名（`autoRenameFiles`）
+- 文件删除（`showDeleteDialog`、`batchDeleteMarked`）
+- 匹配详情弹窗（`showMatchDetail`、`createMatchDetailElement`）
+
+**建议：** 拆分为多个独立插件或模块：
+- `WangPan115MatchPlugin` — 只负责搜索匹配
+- `WangPan115RenamePlugin` — 只负责重命名逻辑
+- `WangPan115DeletePlugin` — 只负责删除逻辑
+
+### 2.2 设置文件过大 ⚠️ 高优先级
+
+**问题文件：** [setting.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/setting.js)
+
+该文件超过 64KB，包含大量内联 HTML 模板字符串。`openSettingDialog` 方法中拼接了所有设置面板的 HTML，导致代码难以维护。
+
+**建议：**
+- 将每个设置面板的 HTML 模板抽取为独立函数或模板文件
+- 使用模板引擎或简单的函数生成 HTML，例如：
+  ```javascript
+  renderBackupPanel() { return `...`; }
+  renderBasePanel() { return `...`; }
+  renderTaskPanel() { return `...`; }
+  ```
+- 考虑将缓存管理、数据备份、基础设置等拆分为独立的设置子模块
+
+### 2.3 全局状态管理混乱 ⚠️ 中优先级
+
+**问题文件：** [main.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/main.js)、[globals.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/core/globals.js)
+
+大量对象挂载到 `window` 上：
+```javascript
+window.$ = window.jQuery = $;
+window.localforage = localforage;
+window.Toastify = Toastify;
+window.utils = new Utils();
+window.gmHttp = new GmHttp();
+window.storageManager = new StorageManager();
+window.pluginManager = new PluginManager();
+```
+
+**问题：**
+- 全局命名空间污染，可能与页面原有脚本冲突
+- `window.isDetailPage`、`window.isListPage` 等状态变量分散在各处设置
+- `unsafeWindow` 的使用存在安全风险
+
+**建议：**
+- 使用单一全局命名空间，如 `window.JHS = { utils, gmHttp, storageManager, pluginManager }`
+- 将所有状态集中管理，创建一个 `AppState` 或使用简单的状态管理
+
+---
+
+## 三、性能优化建议
+
+### 3.1 `loopDetector` 轮询效率低 ⚠️ 中优先级
+
+**问题文件：** [utils.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/core/utils.js#L149-L158)
+
+```javascript
+loopDetector(condition, after, detectInterval = 20, timeout = 1e4, runWhenTimeout = !0) {
+    // 使用 setInterval 每 20ms 检查一次
+    this.intervalContainer[uuid] = setInterval((() => {
+        const timeElapsed = (new Date).getTime() - start;
+        condition() ? stopAndRun(!0) : timeElapsed >= timeout && stopAndRun(runWhenTimeout);
+    }), detectInterval);
+}
+```
+
+**问题：**
+- 默认 20ms 的轮询间隔非常频繁，持续消耗 CPU
+- 多个插件同时使用 `loopDetector` 会叠加性能开销
+- 没有使用 `MutationObserver` 替代轮询
+
+**建议：**
+- 对于 DOM 变化检测，优先使用 `MutationObserver`（项目中 `list-page.js` 已使用，但其他插件未统一）
+- 将默认检测间隔提高到 100-200ms
+- 添加 `requestIdleCallback` 降级策略
+
+### 3.2 重复的正则表达式创建 ⚠️ 中优先级
+
+**问题文件：** [wangpan-115.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L723-L730)
+
+`codeParse` 函数每次调用都创建新的 `RegExp` 对象：
+```javascript
+const codeParse = (code) => {
+    // ...
+    return {
+        regex: new RegExp(`(?<![a-z])${pattern}(?!\\d)`, "i"),
+    };
+};
+```
+
+在 `_searchFilesWithPhase`、`buildRenameTarget`、`mapAndFilter` 中均多次调用 `codeParse(carNum)`，每次都创建新正则。
+
+**建议：**
+- 添加 LRU 缓存，对相同番号缓存解析结果
+```javascript
+const codeParseCache = new Map();
+const codeParse = (code) => {
+    if (codeParseCache.has(code)) return codeParseCache.get(code);
+    const result = { /* ... */ };
+    codeParseCache.set(code, result);
+    return result;
+};
+```
+
+### 3.3 `copyObj` 使用 JSON 序列化 ⚠️ 低优先级
+
+**问题文件：** [utils.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/core/utils.js#L392-L394)
+
+```javascript
+copyObj(data) {
+    return JSON.parse(JSON.stringify(data));
+}
+```
+
+**问题：** 对于大对象（如 `cacheCarList`）性能较差，且无法处理 `Date`、`undefined`、循环引用等。
+
+**建议：**
+- 使用 `structuredClone()`（现代浏览器已原生支持）
+```javascript
+copyObj(data) {
+    return structuredClone(data);
+}
+```
+
+### 3.4 双阶段搜索可优化 ⚠️ 低优先级
+
+**问题文件：** [wangpan-115.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L687-L719)
+
+```javascript
+async _searchFilesWithPhase(carNum2) {
+    // 第一阶段搜索
+    const preciseData = (await searchFiles(searchKeyword, 0, 30, {type: 4})).data || [];
+    // 如果没结果，第二阶段搜索
+    const fuzzyData = (await searchFiles(numberPart, 0, 30, {type: 4})).data || [];
+}
+```
+
+**问题：** 两个搜索是串行的，第二阶段总是等待第一阶段完成。
+
+**建议：** 当第一阶段结果为空时，第二阶段已经串行执行，这是合理的。但可以考虑在列表页批量匹配时，对所有番号先做第一阶段搜索，再统一做第二阶段搜索，减少请求次数。
+
+---
+
+## 四、代码质量优化建议
+
+### 4.1 重复代码 — `formatSize` 多处定义 ⚠️ 中优先级
+
+**问题文件：**
+- [wangpan-115.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L528-L532) — `showDeleteDialog` 内部定义
+- [wangpan-115.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L773-L781) — 类方法
+
+```javascript
+// 第一处：showDeleteDialog 内部
+const formatSize = bytes => {
+    if (!bytes) return "-";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    // ...
+};
+
+// 第二处：类方法
+formatSize(bytes) {
+    if (!bytes) return "-";
+    const units = [ "B", "KB", "MB", "GB", "TB" ];
+    // ...
+}
+```
+
+**建议：** 将 `formatSize` 移到 `utils.js` 中作为通用工具方法：
+```javascript
+// core/utils.js
+formatSize(bytes) {
+    if (!bytes) return "-";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let size = parseFloat(bytes), unit = 0;
+    while (size >= 1024 && unit < units.length - 1) {
+        size /= 1024;
+        unit++;
+    }
+    return `${size.toFixed(2)} ${units[unit]}`;
+}
+```
+
+### 4.2 错误处理不一致 ⚠️ 中优先级
+
+**问题：** 项目中错误处理方式不统一：
+
+| 位置 | 处理方式 |
+|------|---------|
+| `wangpan-115.js` `autoRenameFiles` | `console.warn` + 静默跳过 |
+| `wangpan-115.js` `matchDetailPage` | `console.error` + 显示错误 UI |
+| `task.js` `doTask` | `console.error` + `clog.error` |
+| `storage.js` | `show.error` + `throw Error` |
+
+**建议：**
+- 统一错误处理策略：底层抛出，上层捕获并决定是 `show.error` 还是 `console.warn`
+- 区分用户可见错误和开发调试错误
+- 将 `show.error` 的相关调用统一到插件层，核心工具层只抛出异常
+
+### 4.3 缺少 `YES` 导入 ⚠️ 高优先级
+
+**问题文件：** [wangpan-115.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L1-L3)
+
+```javascript
+import { __publicField, isJavBus, isJavDb, currentHref, NO } from '../core/constants.js';
+```
+
+`autoRenameFiles` 方法中使用了 `YES`：
+```javascript
+if (enableAutoRename !== YES) return;
+```
+
+但 `YES` 没有在 import 中声明！这里依赖了 `YES` 是全局变量（通过 `window.YES = YES` 在 `globals.js` 中设置），不是从模块导入的。
+
+**建议：** 显式添加 `YES` 到 import 中：
+```javascript
+import { __publicField, isJavBus, isJavDb, currentHref, NO, YES } from '../core/constants.js';
+```
+
+### 4.4 `getPageInfo` 频繁调用 ⚠️ 低优先级
+
+**问题文件：** [base-plugin.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/core/base-plugin.js#L73-L96)
+
+`getPageInfo` 在多个插件中被重复调用，每次都重新解析 DOM：
+
+```javascript
+getPageInfo() {
+    let carNum2, url, actress, actors, publishTime, currentHref2 = window.location.href;
+    if (isJavDb) {
+        carNum2 = $('a[title="複製番號"]').attr("data-clipboard-text");
+        // ...
+    }
+    if (isJavBus) {
+        carNum2 = url.split("/").filter(Boolean).pop().replace(/_\d{4}-\d{2}-\d{2}$/, "");
+        // ...
+    }
+    return { carNum, url, actress, actors, publishTime };
+}
+```
+
+**建议：** 添加缓存机制，同一页面周期内只解析一次：
+```javascript
+getPageInfo() {
+    if (this._cachedPageInfo) return this._cachedPageInfo;
+    // ... 解析逻辑
+    this._cachedPageInfo = { carNum, url, actress, actors, publishTime };
+    return this._cachedPageInfo;
+}
+```
+
+### 4.5 `codeParse` 正则表达式边界条件 ⚠️ 低优先级
+
+**问题文件：** [wangpan-115.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L785-L797)
+
+```javascript
+const codeParse = (code) => {
+    const codes = code.split(/-|_/);
+    const sep = "\\s?(0|-|_){0,2}\\s?";
+    let pattern = codes.join(sep);
+    if (/^fc2/i.test(code)) pattern = `${codes[0]}${sep}(ppv)?${sep}${codes.at(-1)}`;
+    return {
+        regex: new RegExp(`(?<![a-z])${pattern}(?!\\d)`, "i"),
+    };
+};
+```
+
+**问题：**
+- 对于像 `FC2-PPV-1234567` 这样的番号，`split(/-|_/)` 会得到 `['FC2', 'PPV', '1234567']`，正则变为 `FC2\s?(0|-|_){0,2}\s?(ppv)?\s?(0|-|_){0,2}\s?1234567`，但 `codes.join(sep)` 会在 `FC2` 和 `PPV` 之间也插入分隔符模式，导致正则过于宽松
+- `codes.at(-1)` 需要浏览器支持，应考虑降级
+
+**建议：** 对 FC2 系列番号做特殊处理，使用更精确的正则。
+
+---
+
+## 五、安全与健壮性
+
+### 5.1 Cookie 存储安全 ⚠️ 中优先级
+
+**问题文件：** [wangpan-115.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L239-L244)
+
+```javascript
+localStorage.setItem(this.JHS_115_COOKIE, cookieStr);
+localStorage.setItem(this.JHS_115_MAX_AGE, $("#cookie-expiry-select").val());
+```
+
+115 网盘的 Cookie（包含 `UID`、`CID`、`SEID`、`KID`）直接存储在 localStorage 中，任何同域脚本都能读取。
+
+**建议：**
+- 使用 GM_setValue/GM_getValue（油猴专用存储 API）存储敏感数据
+- 或至少使用 `storageManager` 的 IndexedDB 存储，而非 localStorage
+
+### 5.2 XSS 风险 — 未转义的 HTML 插入 ⚠️ 中优先级
+
+**问题文件：** [wangpan-115.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L395-L403)
+
+```javascript
+const rowsHtml = matchList.map((match => `
+    <tr>
+        <td>${match.name}</td>
+        <td>${this.formatSize(match.size)}</td>
+        <td>${match.createTime}</td>
+        ...
+    </tr>
+`)).join("");
+$tbody.append(rowsHtml);
+```
+
+文件名 `match.name` 直接插入 HTML，如果文件名包含 `<script>` 等标签会触发 XSS。
+
+**建议：** 对用户可控数据做 HTML 转义：
+```javascript
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+```
+
+同样的风险也存在于 `addTag`、`showDeleteDialog`、`createMatchDetailElement` 等方法中。
+
+### 5.3 `unsafeWindow` 使用 ⚠️ 低优先级
+
+**问题文件：** [main.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/main.js#L63-L65)
+
+```javascript
+const _unsafeWindow = (() => typeof unsafeWindow !== 'undefined' ? unsafeWindow : window)();
+_unsafeWindow.utils = window.utils = new Utils();
+```
+
+双向绑定到 `unsafeWindow` 和 `window` 意味着页面脚本可以访问和修改这些对象。
+
+**建议：** 仅在必要时使用 `unsafeWindow`，核心逻辑尽量保持在沙箱内。
+
+---
+
+## 六、工程化优化建议
+
+### 6.1 缺少 TypeScript / JSDoc 类型标注 ⚠️ 中优先级
+
+项目没有类型系统，导致：
+- 函数参数和返回值类型不明确
+- IDE 无法提供自动补全和类型检查
+- 重构风险高
+
+**建议：** 至少添加 JSDoc 注释：
+```javascript
+/**
+ * @param {string} carNum - 番号
+ * @param {Array<{folderId: string, name: string}>} matchList - 匹配到的文件列表
+ * @returns {Promise<void>}
+ */
+async autoRenameFiles(carNum, matchList) { ... }
+```
+
+### 6.2 缺少单元测试 ⚠️ 中优先级
+
+项目没有任何测试文件，`codeParse`、`extractNumberPart`、`buildRenameTarget` 等纯函数非常适合单元测试。
+
+**建议：** 添加 Vitest 测试框架，优先为工具函数和核心逻辑添加测试。
+
+### 6.3 硬编码的魔法数字 ⚠️ 低优先级
+
+散布在代码中的魔法数字：
+
+| 位置 | 值 | 含义 |
+|------|------|------|
+| `loopDetector` 默认 | `20` | 轮询间隔 |
+| `loopDetector` 默认 | `1e4` | 超时时间 |
+| `task.js` | `3e5` | 任务重试间隔 |
+| `wangpan-115.js` 删除 | `1000 + Math.random() * 2000` | 随机延迟 |
+| `wangpan-115.js` 删除 | `(retryCount + 1) * 2000 + Math.random() * 1000` | 退避时间 |
+
+**建议：** 统一定义为常量或在 `constants.js` 中集中管理。
+
+---
+
+## 七、具体文件优化清单
+
+| 优先级 | 文件 | 问题 | 建议 |
+|--------|------|------|------|
+| 🔴 高 | [wangpan-115.js:L3](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L3) | 缺少 `YES` 导入 | 添加 `YES` 到 import |
+| 🔴 高 | [wangpan-115.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js) | 插件职责过重 | 拆分为 Match/Rename/Delete 三个插件 |
+| 🔴 高 | [setting.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/setting.js) | 文件过大(>64KB) | 拆分 HTML 模板为独立函数 |
+| 🟡 中 | [wangpan-115.js:L395](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L395) | XSS 风险 | HTML 转义文件名 |
+| 🟡 中 | [wangpan-115.js:L528](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L528) | `formatSize` 重复定义 | 提取到 utils.js |
+| 🟡 中 | [wangpan-115.js:L723](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L723) | `codeParse` 无缓存 | 添加 LRU 缓存 |
+| 🟡 中 | [utils.js:L149](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/core/utils.js#L149) | `loopDetector` 轮询频繁 | 使用 MutationObserver 或提高间隔 |
+| 🟡 中 | [base-plugin.js:L73](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/core/base-plugin.js#L73) | `getPageInfo` 无缓存 | 添加实例级缓存 |
+| 🟡 中 | [main.js](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/main.js) | 全局变量污染 | 使用单一命名空间 |
+| 🟡 中 | [wangpan-115.js:L239](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/plugins/wangpan-115.js#L239) | Cookie 存 localStorage | 使用 GM_setValue |
+| 🟢 低 | [utils.js:L392](file:///Users/sunrise/CodeGround/WebstormProjects/JHS-enhance/src/core/utils.js#L392) | `copyObj` 用 JSON | 改用 `structuredClone` |
+| 🟢 低 | 全局 | 缺少测试 | 添加 Vitest 单元测试 |
+| 🟢 低 | 全局 | 缺少类型标注 | 添加 JSDoc |
+
+---
+
+## 八、总结
+
+该项目整体架构合理，插件化设计良好，功能丰富。主要优化方向：
+
+1. **立即修复**：`wangpan-115.js` 缺少 `YES` 导入、XSS 风险
+2. **短期优化**：拆分 `setting.js` 和 `wangpan-115.js`、添加 `codeParse` 缓存、统一错误处理
+3. **长期规划**：引入 TypeScript/JSDoc、添加单元测试、统一全局状态管理、将 `formatSize`/`loopDetector` 等公共逻辑抽象到工具层
