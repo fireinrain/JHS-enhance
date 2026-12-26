@@ -44,10 +44,15 @@ class DetailPageButtonPlugin extends BasePlugin {
         $("#hasDownBtn").on("click", (async () => this.hasDownOne()));
         $("#hasWatchBtn").on("click", (async () => this.hasWatchOne()));
         $("#magnetSearchBtn").on("click", (() => {
-            let magnetHub = this.getBean("MagnetHubPlugin").createMagnetHub(pageInfo.carNum);
+            const carNum = this.getPageInfo().carNum || pageInfo.carNum;
+            if (!carNum) {
+                show.error("未获取到番号，无法进行磁力搜索");
+                return;
+            }
+            let magnetHub = this.getBean("MagnetHubPlugin").createMagnetHub(carNum);
             layer.open({
                 type: 1,
-                title: "磁力搜索 " + pageInfo.carNum,
+                title: "磁力搜索 " + carNum,
                 content: '<div id="magnetHubBox"></div>',
                 area: utils.getResponsiveArea([ "60%", "80%" ]),
                 scrollbar: !1,

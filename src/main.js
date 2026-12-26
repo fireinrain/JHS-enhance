@@ -704,7 +704,7 @@ window.ImageHoverPreview = class {
                     return;
                 }
                 if (message.includes("<span>1005</span>") && message.includes("fc2ppvdb")) return;
-                const errorMessage = `[全局 Promise 异常捕获] ${reason.message || reason}`;
+                const errorMessage = `[全局 Promise 异常捕获] ${(null == reason ? void 0 : reason.message) || reason}`;
                 clog2.error(errorMessage, reason);
                 event.preventDefault();
             }));

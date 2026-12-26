@@ -222,10 +222,12 @@ const createSignedHeaders = async (method, url, body = null, forceRefresh = fals
     };
 };
 
-// 新版 App 接口（设备签名 X-JD-*）通用 GET：自动附带登录令牌，签名失效时刷新设备重试一次
-const signedAppGet = async url => {
+// 新版 App 接口（设备签名 X-JD-*）通用 GET：
+// withAuth=true 时附带登录令牌（热播/Top250/详情/磁力/搜索需要）；
+// 设备签名失效（InvalidSignature/DeviceExpired）时清掉缓存设备、重新注册并重试一次。
+const signedRequest = async (url, withAuth = false) => {
     const request = async (forceRefresh = false) => {
-        const token = localStorage.getItem("jhs_appAuthorization");
+        const token = withAuth ? localStorage.getItem("jhs_appAuthorization") : null;
         const headers = {
             Accept: "application/json",
             "accept-language": "zh-TW",
@@ -242,8 +244,11 @@ const signedAppGet = async url => {
     return res;
 };
 
+const signedAppGet = url => signedRequest(url, true);
+
+// 评论、相关清单等无需登录的接口：直接把业务错误转成异常交给调用方 try/catch
 const signedGet = async url => {
-    const res = await signedAppGet(url);
+    const res = await signedRequest(url, false);
     if (!res || !res.success) {
         const action = res && res.action ? res.action : "";
         const message = res && res.message ? res.message : "未知错误";

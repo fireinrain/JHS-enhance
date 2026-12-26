@@ -36,7 +36,7 @@ class BasePlugin {
     getPageInfo() {
         let carNum2, url, actress, actors, publishTime, currentHref2 = window.location.href;
         if (isJavDb) {
-            carNum2 = $('a[title="複製番號"]').attr("data-clipboard-text");
+            carNum2 = $('a[title="複製番號"]').attr("data-clipboard-text") || $("h2.title strong").first().text().trim() || $(".panel-block:contains('番號') .value").first().text().trim() || void 0;
             url = currentHref2.split("?")[0].split("#")[0];
             actress = $(".female").prev().map(((i, el) => $(el).text())).get().join(" ");
             actors = $(".male").prev().map(((i, el) => $(el).text())).get().join(" ");

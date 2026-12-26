@@ -1,15 +1,36 @@
 import { BasePlugin } from '../core/base-plugin.js';
 import { __publicField, isJavBus } from '../core/constants.js';
+import {
+    is115CookieInvalid,
+    check115CookieInvalidResponse,
+    notify115CookieInvalid,
+    mark115CookieInvalid,
+    get115CookieInvalidResponse
+} from './wangpan-115-state.js';
 
 const getDownPathList = async () => {
+    if (is115CookieInvalid()) return null;
     const res = await gmHttp.get("https://webapi.115.com/offine/downpath");
+    check115CookieInvalidResponse(res);
+    if (is115CookieInvalid()) return null;
     return "object" == typeof res ? res.data : null;
 };
 
 const searchFiles = async (search_value, offset = 0, limit = 30, params = {}) => {
+    // Cookie 已失效：直接返回失效响应，不再请求接口
+    if (is115CookieInvalid()) return get115CookieInvalidResponse();
     const queryParams = new URLSearchParams({search_value, offset, limit, ...params});
     const url = `https://webapi.115.com/files/search?${queryParams}`;
-    return await gmHttp.get(url);
+    try {
+        const res = await gmHttp.get(url);
+        check115CookieInvalidResponse(res);
+        if (is115CookieInvalid()) return get115CookieInvalidResponse();
+        return res;
+    } catch (err) {
+        check115CookieInvalidResponse(err);
+        if (is115CookieInvalid()) return get115CookieInvalidResponse();
+        throw err;
+    }
 };
 
 class WangPan115TaskPlugin extends BasePlugin {
@@ -97,10 +118,13 @@ class WangPan115TaskPlugin extends BasePlugin {
     }
 
     static async ensureDir(dirName, pid = 0) {
+        if (is115CookieInvalid()) return null;
         const result = await gmHttp.postFileFormData("https://webapi.115.com/files/add", {
             pid: pid,
             cname: dirName
         });
+        check115CookieInvalidResponse(result);
+        if (is115CookieInvalid()) return null;
         if (result && result.file_id) return result.file_id;
         const searchRes = await searchFiles(dirName, 0, 1, {fc: 1});
         if (searchRes && searchRes.data && searchRes.data.length > 0) {
@@ -111,9 +135,12 @@ class WangPan115TaskPlugin extends BasePlugin {
     }
 
     static async registerDirAsDownPath(fileId, dirName) {
-        await gmHttp.postFileFormData("https://webapi.115.com/offine/downpath", {
+        if (is115CookieInvalid()) return null;
+        const regRes = await gmHttp.postFileFormData("https://webapi.115.com/offine/downpath", {
             file_id: fileId
         });
+        check115CookieInvalidResponse(regRes);
+        if (is115CookieInvalid()) return null;
         const list = await getDownPathList();
         const created = list ? list.find(d => d.file_id === fileId || String(d.file_id) === String(fileId)) : null;
         return created ? created.id : null;
@@ -186,18 +213,17 @@ class WangPan115TaskPlugin extends BasePlugin {
         return savePath115;
     }
     async handleAddTask(magnetLink, savePath) {
+        if (is115CookieInvalid()) {
+            notify115CookieInvalid(true);
+            return;
+        }
         const singInfo = await (async () => {
             const res = await gmHttp.get("https://115.com/?ct=offline&ac=space&_=" + (new Date).getTime());
+            check115CookieInvalidResponse(res);
             return "object" == typeof res ? res : null;
         })();
-        if (!singInfo) {
-            show.error("未登录115网盘", {
-                close: !0,
-                duration: -1,
-                callback: async () => {
-                    window.open("https://115.com");
-                }
-            });
+        if (is115CookieInvalid() || !singInfo) {
+            mark115CookieInvalid();
             return;
         }
         const sign = singInfo.sign, time = singInfo.time, userId = this.getUserId();
@@ -238,6 +264,8 @@ class WangPan115TaskPlugin extends BasePlugin {
             };
             return await gmHttp.postForm("https://115.com/web/lixian/?ct=lixian&ac=add_task_url", data);
         })(magnetLink, wp_path_id, userId, sign, time);
+        check115CookieInvalidResponse(result);
+        if (is115CookieInvalid()) return;
         console.log("离线下载返回值:", result);
         let infoHash = result.info_hash, fileId = await this.getFileId(userId, sign, time, infoHash), openUrl = "https://115.com/?tab=offline&mode=wangpan";
         fileId && (openUrl = `https://115.com/?cid=${fileId}&offset=0&mode=wangpan`);
@@ -250,7 +278,9 @@ class WangPan115TaskPlugin extends BasePlugin {
         }));
     }
     async getUserId() {
+        if (is115CookieInvalid()) throw new Error("115网盘 Cookie 已失效，请重新登录");
         let downPathList = await getDownPathList();
+        if (is115CookieInvalid()) throw new Error("115网盘 Cookie 已失效，请重新登录");
         if (downPathList && downPathList.length > 0) return downPathList[0].id;
         {
             show.info("没有默认离线目录, 正在创建中...");
@@ -274,6 +304,7 @@ class WangPan115TaskPlugin extends BasePlugin {
         }
     }
     async getFileId(userId, sign, time, infoHash) {
+        if (is115CookieInvalid()) return null;
         const taskList = await (async (uid, sign, time) => {
             const data = {
                 page: 1,

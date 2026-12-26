@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JHS-enhance
 // @namespace    JHS-enhance
-// @version      3.3.23
+// @version      3.3.28
 // @author       xiebro,fireinrain
 // @description  Jav-鉴黄师 增强脚本。列表页：作品状态标签、一键筛选、新作品检测、演员黑名单过滤；详情页：磁力链接高亮、DMM 多画质预览视频、标题翻译、整合字幕搜索（迅雷+SubTitleCat）并支持 115 直传、多源预览图（javfree/projectjav/javstore）含来源切换；数据：115 网盘目录匹配与多目录选择、云盘备份/恢复、跨 Tab 同步；其他：自动翻页、分类折叠、Top250、以图识图、热门榜单、评论查看、相关清单。支持 JavDB / JavBus / JavSee / SeeJav / FC2 / JavTrailers
 // @license      MIT
@@ -2191,9 +2191,9 @@ System.register("./__entry.js", ['jquery', 'localforage', 'toastify-js', 'blueim
                 "X-JD-Sign": sign
             };
         };
-        const signedAppGet = async (url) => {
+        const signedRequest = async (url, withAuth = false) => {
             const request = async (forceRefresh = false) => {
-                const token = localStorage.getItem("jhs_appAuthorization");
+                const token = withAuth ? localStorage.getItem("jhs_appAuthorization") : null;
                 const headers = {
                     Accept: "application/json",
                     "accept-language": "zh-TW",
@@ -2209,8 +2209,9 @@ System.register("./__entry.js", ['jquery', 'localforage', 'toastify-js', 'blueim
             }
             return res;
         };
+        const signedAppGet = (url) => signedRequest(url, true);
         const signedGet = async (url) => {
-            const res = await signedAppGet(url);
+            const res = await signedRequest(url, false);
             if (!res || !res.success) {
                 const action = res && res.action ? res.action : "";
                 const message = res && res.message ? res.message : "未知错误";
@@ -2960,19 +2961,15 @@ ${value}\r
           return this.plugins.get(name2);
         }
         async processCss() {
-          const failedCssLoads = (await Promise.allSettled(Array.from(this.plugins).map((async ([name2, instance]) => {
+            const results = await Promise.allSettled(Array.from(this.plugins).map((async ([name2, instance]) => {
             try {
               if ("function" == typeof instance.initCss) {
                 const css = await instance.initCss();
                 css && utils.insertStyle(css);
-                return {
-                  name: name2,
-                  status: "fulfilled"
-                };
               }
-              return {
-                name: name2,
-                status: "skipped"
+                return {
+                    name: name2,
+                    status: "fulfilled"
               };
             } catch (e) {
               console.error(`插件 ${name2} 加载 CSS 失败`, e);
@@ -2982,11 +2979,16 @@ ${value}\r
                 error: e
               };
             }
-          })))).filter(((r) => "rejected" === r.status));
-          failedCssLoads.length && console.error("以下插件的 CSS 加载失败：", failedCssLoads.map(((p) => p.value.name)));
+            })));
+            const failedCssLoads = results.map(((r) => "fulfilled" === r.status ? r.value : {
+                name: "未知插件",
+                status: "rejected",
+                error: r.reason
+            })).filter(((r) => "rejected" === r.status));
+            failedCssLoads.length && console.error("以下插件的 CSS 加载失败：", failedCssLoads.map(((p) => `${p.name}: ${p.error && p.error.message || p.error}`)));
         }
         async processPlugins() {
-          const failedPlugins = (await Promise.allSettled(Array.from(this.plugins).map((async ([name2, instance]) => {
+            const results = await Promise.allSettled(Array.from(this.plugins).map((async ([name2, instance]) => {
             try {
               if ("function" == typeof instance.handle) {
                 await instance.handle();
@@ -2995,6 +2997,10 @@ ${value}\r
                   status: "fulfilled"
                 };
               }
+                return {
+                    name: name2,
+                    status: "skipped"
+                };
             } catch (e) {
               clog.error(`插件 ${name2} 执行失败`, e);
               return {
@@ -3003,8 +3009,13 @@ ${value}\r
                 error: e
               };
             }
-          })))).filter(((r) => "rejected" === r.status));
-          failedPlugins.length && console.error("以下插件执行失败：", failedPlugins.map(((p) => p.value.name)));
+            })));
+            const failedPlugins = results.map(((r) => "fulfilled" === r.status ? r.value : {
+                name: "未知插件",
+                status: "rejected",
+                error: r.reason
+            })).filter(((r) => "rejected" === r.status));
+            failedPlugins.length && console.error("以下插件执行失败：", failedPlugins.map(((p) => `${p.name}: ${p.error && p.error.message || p.error}`)));
         }
       }
       class BasePlugin {
@@ -3044,7 +3055,7 @@ ${value}\r
         getPageInfo() {
           let carNum2, url, actress, actors, publishTime, currentHref2 = window.location.href;
           if (isJavDb) {
-            carNum2 = $('a[title="複製番號"]').attr("data-clipboard-text");
+              carNum2 = $('a[title="複製番號"]').attr("data-clipboard-text") || $("h2.title strong").first().text().trim() || $(".panel-block:contains('番號') .value").first().text().trim() || void 0;
             url = currentHref2.split("?")[0].split("#")[0];
             actress = $(".female").prev().map(((i, el) => $(el).text())).get().join(" ");
             actors = $(".male").prev().map(((i, el) => $(el).text())).get().join(" ");
@@ -32732,6 +32743,56 @@ ${value}\r
         ["zh-TW", "繁中"]
       ]));
       window.JavPackSubtitle = JavPackSubtitle;
+        let cookieInvalid = false;
+        let promptShown = false;
+        const COOKIE_INVALID_ERROR = "115网盘 Cookie 已失效，请重新登录";
+        const COOKIE_INVALID_HINT = "115网盘 Cookie 已失效，点击前往 115 网盘重新登录";
+        const is115CookieInvalid = () => cookieInvalid;
+        const is115CookieInvalidResponse = (res) => {
+            if (res == null) return false;
+            if (typeof res === "string") {
+                if (res.length === 0 || res.length > 2e4) return false;
+                return /请(先|重新)?登录|登录已?过期|登录失效|重新登录|passport\.115\.com|\/login|HTTP 401\b|请求发生错误 401\b/i.test(res);
+            }
+            if (typeof res !== "object") return false;
+            const msg = String(res.error || res.message || res.msg || res.error_msg || "");
+            if (/请(先|重新)?登录|未登录|登录已?过期|登录失效|登录超时|重新登录|HTTP 401\b|请求发生错误 401\b/i.test(msg)) return true;
+            if (res.state === false || res.state === 0 || res.success === false) {
+                const errno = Number(res.errno ?? res.code ?? NaN);
+                return errno === 99 || errno === 990001 || errno === 990002;
+            }
+            return false;
+        };
+        const notify115CookieInvalid = (force = false) => {
+            if (promptShown && !force) return;
+            promptShown = true;
+            try {
+                if (typeof show !== "undefined" && show && show.error) {
+                    show.error(COOKIE_INVALID_HINT, {
+                        close: true,
+                        duration: -1,
+                        callback: () => window.open("https://115.com")
+                    });
+                }
+            } catch (e) {
+                console.warn("[115] Cookie 失效提示失败:", e);
+            }
+        };
+        const mark115CookieInvalid = () => {
+            cookieInvalid = true;
+            notify115CookieInvalid();
+        };
+        const check115CookieInvalidResponse = (res) => {
+            if (!cookieInvalid && is115CookieInvalidResponse(res)) {
+                mark115CookieInvalid();
+            }
+            return res;
+        };
+        const get115CookieInvalidResponse = () => ({
+            state: false,
+            errno: 99,
+            error: "请先登录（115网盘 Cookie 已失效）"
+        });
       class Req {
         static _serializeToFormData(formData, data, parentKey = "") {
           Object.entries(data).forEach(([key, val]) => {
@@ -32967,6 +33028,18 @@ ${value}\r
       }
       __publicField(Drive115, "DEFAULT_GET_RESPONSE_TYPE", "json");
       class Req115 extends Drive115 {
+          static async request(config) {
+              if (is115CookieInvalid()) throw new Error(COOKIE_INVALID_ERROR);
+              try {
+                  const res = await super.request(config);
+                  check115CookieInvalidResponse(res);
+                  if (is115CookieInvalid()) throw new Error(COOKIE_INVALID_ERROR);
+                  return res;
+              } catch (err) {
+                  if (!is115CookieInvalid()) check115CookieInvalidResponse(err);
+                  throw err;
+              }
+          }
         static async filesAll(cid, params = {}) {
           const res = await this.files(cid, params);
             const {count, page_size, data} = res;
@@ -33925,10 +33998,7 @@ ${value}\r
         async handlePlayback() {
             if (!window.location.href.includes("rankings/playback")) return;
           let period = new URLSearchParams(window.location.search).get("period");
-            if ($(".movie-list .item").length > 0) {
-                this.enhanceNativePage(period);
-                return;
-            }
+            if ($(".movie-list .item").length > 0) return;
           this.toolBar(period);
           this.hookPage();
           let $movieBox = $(".movie-list");
@@ -33956,19 +34026,6 @@ ${value}\r
             loadObj.close();
           }
         }
-
-          enhanceNativePage(period) {
-              let $h2 = $("h2.section-title");
-              $h2.length && $h2.contents().first().replaceWith("热播");
-              $h2.css("marginBottom", "0");
-              if (!$("#conditionBox").length) this.toolBar(period);
-              $(".empty-message").remove();
-              try {
-                  this.pluginManager.getBean("ListPagePlugin").doFilter();
-              } catch (e) {
-                  clog.error("筛选热播列表失败:", e);
-              }
-          }
         toolBar(period) {
           let conditionHtml = `
             <div class="button-group" style="margin-top:18px">
@@ -36034,7 +36091,8 @@ ${err.stack}` : "");
         `;
         }
         createMagnetHub(keyword) {
-          keyword = keyword.replace("FC2-", "");
+            if (!keyword) return $('<div class="magnet-container"></div>');
+            keyword = String(keyword).trim().replace("FC2-", "");
             const $container = $('<div class="magnet-container"></div>');
             const $tabs = $('<div class="magnet-tabs"></div>');
             const key = "jhs_magnetHub_selectedEngine";
@@ -37084,13 +37142,26 @@ ${err.stack}` : "");
       }
       window.showPreviewOverlay = showPreviewOverlay$1;
       const getDownPathList = async () => {
+          if (is115CookieInvalid()) return null;
         const res = await gmHttp.get("https://webapi.115.com/offine/downpath");
+          check115CookieInvalidResponse(res);
+          if (is115CookieInvalid()) return null;
         return "object" == typeof res ? res.data : null;
       };
       const searchFiles = async (search_value, offset = 0, limit = 30, params = {}) => {
+          if (is115CookieInvalid()) return get115CookieInvalidResponse();
           const queryParams = new URLSearchParams({search_value, offset, limit, ...params});
         const url = `https://webapi.115.com/files/search?${queryParams}`;
-        return await gmHttp.get(url);
+          try {
+              const res = await gmHttp.get(url);
+              check115CookieInvalidResponse(res);
+              if (is115CookieInvalid()) return get115CookieInvalidResponse();
+              return res;
+          } catch (err) {
+              check115CookieInvalidResponse(err);
+              if (is115CookieInvalid()) return get115CookieInvalidResponse();
+              throw err;
+          }
       };
       class WangPan115TaskPlugin extends BasePlugin {
         getName() {
@@ -37177,10 +37248,13 @@ ${err.stack}` : "");
           }
 
           static async ensureDir(dirName, pid = 0) {
+              if (is115CookieInvalid()) return null;
               const result = await gmHttp.postFileFormData("https://webapi.115.com/files/add", {
                   pid,
                   cname: dirName
               });
+              check115CookieInvalidResponse(result);
+              if (is115CookieInvalid()) return null;
               if (result && result.file_id) return result.file_id;
               const searchRes = await searchFiles(dirName, 0, 1, {fc: 1});
               if (searchRes && searchRes.data && searchRes.data.length > 0) {
@@ -37191,9 +37265,12 @@ ${err.stack}` : "");
           }
 
           static async registerDirAsDownPath(fileId, dirName) {
-              await gmHttp.postFileFormData("https://webapi.115.com/offine/downpath", {
+              if (is115CookieInvalid()) return null;
+              const regRes = await gmHttp.postFileFormData("https://webapi.115.com/offine/downpath", {
                   file_id: fileId
               });
+              check115CookieInvalidResponse(regRes);
+              if (is115CookieInvalid()) return null;
               const list2 = await getDownPathList();
               const created = list2 ? list2.find((d) => d.file_id === fileId || String(d.file_id) === String(fileId)) : null;
               return created ? created.id : null;
@@ -37264,18 +37341,17 @@ ${err.stack}` : "");
           return savePath115;
         }
         async handleAddTask(magnetLink, savePath) {
+            if (is115CookieInvalid()) {
+                notify115CookieInvalid(true);
+                return;
+            }
           const singInfo = await (async () => {
             const res = await gmHttp.get("https://115.com/?ct=offline&ac=space&_=" + (/* @__PURE__ */ new Date()).getTime());
+              check115CookieInvalidResponse(res);
             return "object" == typeof res ? res : null;
           })();
-          if (!singInfo) {
-            show.error("未登录115网盘", {
-              close: true,
-              duration: -1,
-              callback: async () => {
-                window.open("https://115.com");
-              }
-            });
+            if (is115CookieInvalid() || !singInfo) {
+                mark115CookieInvalid();
             return;
           }
             const sign = singInfo.sign, time2 = singInfo.time, userId = this.getUserId();
@@ -37314,6 +37390,8 @@ ${err.stack}` : "");
                 };
                 return await gmHttp.postForm("https://115.com/web/lixian/?ct=lixian&ac=add_task_url", data);
             })(magnetLink, wp_path_id, userId, sign, time2);
+            check115CookieInvalidResponse(result);
+            if (is115CookieInvalid()) return;
           console.log("离线下载返回值:", result);
             let infoHash = result.info_hash, fileId = await this.getFileId(userId, sign, time2, infoHash),
                 openUrl = "https://115.com/?tab=offline&mode=wangpan";
@@ -37327,7 +37405,9 @@ ${err.stack}` : "");
           }));
         }
         async getUserId() {
+            if (is115CookieInvalid()) throw new Error("115网盘 Cookie 已失效，请重新登录");
           let downPathList = await getDownPathList();
+            if (is115CookieInvalid()) throw new Error("115网盘 Cookie 已失效，请重新登录");
           if (downPathList && downPathList.length > 0) return downPathList[0].id;
           {
             show.info("没有默认离线目录, 正在创建中...");
@@ -37352,6 +37432,7 @@ ${err.stack}` : "");
         }
 
           async getFileId(userId, sign, time2, infoHash) {
+              if (is115CookieInvalid()) return null;
               const taskList = await (async (uid, sign2, time3) => {
             const data = {
               page: 1,
@@ -37736,14 +37817,16 @@ ${err.stack}` : "");
                 $tbody = $detail.find("tbody");
           try {
             const carNum2 = this.getPageInfo().carNum;
-            if (!matchList) {
-                const {results, usedPhase2} = await this._searchFilesWithPhase(carNum2);
+              if (!carNum2) return;
+              await this.checkLoginStatus();
+              if (this.loginStatus !== _WangPan115MatchPlugin2.LoginStatus.LOGGED_OUT && !matchList) {
+                  const {results, usedPhase2} = await this._searchFilesWithPhase(carNum2);
               matchList = results;
               if (usedPhase2 && matchList.length > 0) {
                 await this.autoRenameFiles(carNum2, matchList);
               }
             }
-            await this.checkLoginStatus();
+              if (is115CookieInvalid()) this.loginStatus = _WangPan115MatchPlugin2.LoginStatus.LOGGED_OUT;
             if (this.loginStatus === _WangPan115MatchPlugin2.LoginStatus.LOGGED_OUT) $tbody.append(`<tr><td colspan="4">
                      <a class='jhs-match-no-login-btn a-info'
                         data-keyword="${carNum2}"
@@ -37870,6 +37953,11 @@ ${err.stack}` : "");
         }
         async retryMatch(buttonElement) {
           const $el = $(buttonElement), $box2 = $el.closest(".movie-box, .item"), carNum2 = $el.attr("data-keyword");
+            if (is115CookieInvalid()) {
+                notify115CookieInvalid(true);
+                $el.replaceWith(`<a class='jhs-match-error-btn a-info' data-keyword="` + carNum2 + '" title="未匹配,点击重试">未匹配</a>');
+                return;
+            }
           $el.replaceWith(`<a class='jhs-match-btn' title="匹配中...">匹配中...</a>`);
           try {
             const matchList = await this.searchFiles(carNum2);
@@ -37921,6 +38009,12 @@ ${err.stack}` : "");
           const randomDelay = () => new Promise((resolve) => setTimeout(resolve, 1e3 + Math.random() * 2e3));
           for (let i = 0; i < selectedItems.length; i++) {
             const item = selectedItems[i];
+              if (is115CookieInvalid()) {
+                  failedCount += selectedItems.length - i;
+                  notify115CookieInvalid(true);
+                  onProgress && onProgress(i + 1, selectedItems.length, item, "115 Cookie 已失效，已停止");
+                  break;
+              }
             try {
               if (i > 0) {
                 await randomDelay();
@@ -37999,6 +38093,8 @@ ${err.stack}` : "");
                 "fid[0]": deleteId,
                 ignore_warn: "1"
               });
+                check115CookieInvalidResponse(result);
+                if (is115CookieInvalid()) return 0;
               if (result && result.state) {
                 return 1;
               } else {
@@ -38014,6 +38110,8 @@ ${err.stack}` : "");
                 return 0;
               }
             } catch (e) {
+                check115CookieInvalidResponse(e);
+                if (is115CookieInvalid()) return 0;
               if (retryCount < maxRetries && this.isRateLimited(e)) {
                 retryCount++;
                 const backoff = (retryCount + 1) * 2e3 + Math.random() * 1e3;
@@ -38028,6 +38126,7 @@ ${err.stack}` : "");
           return 0;
         }
         showDeleteDialog(carNum2, matchList, afterDelete) {
+            if (!carNum2) return;
             const {regex: safeRegex} = codeParse(carNum2);
           const safeMatchList = matchList.filter((m) => safeRegex.test(m.name));
           const unsafeCount = matchList.length - safeMatchList.length;
@@ -38094,18 +38193,30 @@ ${err.stack}` : "");
                   groupedByDir[item.dirId].push(item);
                 }
                 for (const [dirId, items] of Object.entries(groupedByDir)) {
+                    if (is115CookieInvalid()) {
+                        notify115CookieInvalid(true);
+                        break;
+                    }
                   if (items.length === totalByDir[dirId]) {
                     const result = await gmHttp.postForm("https://webapi.115.com/rb/delete", {
                       "fid[0]": dirId,
                       ignore_warn: "1"
                     });
+                      check115CookieInvalidResponse(result);
+                      if (is115CookieInvalid()) break;
                     result && result.state ? deletedCount++ : console.error(`删除目录失败: ${dirId}`, result);
                   } else {
                     for (const item of items) {
+                        if (is115CookieInvalid()) {
+                            notify115CookieInvalid(true);
+                            break;
+                        }
                       const result = await gmHttp.postForm("https://webapi.115.com/rb/delete", {
                         "fid[0]": item.folderId,
                         ignore_warn: "1"
                       });
+                        check115CookieInvalidResponse(result);
+                        if (is115CookieInvalid()) break;
                       result && result.state ? deletedCount++ : console.error(`删除文件失败: ${item.folderId}`, result);
                     }
                   }
@@ -38141,6 +38252,7 @@ ${err.stack}` : "");
           return (await this._searchFilesWithPhase(carNum2)).results;
         }
         async _searchFilesWithPhase(carNum2) {
+            if (!carNum2 || is115CookieInvalid()) return {results: [], usedPhase2: false};
             const {regex} = codeParse(carNum2);
           const searchKeyword = carNum2.toLowerCase().replace("fc2-", "");
           const mapAndFilter = (rawData) => {
@@ -38155,15 +38267,20 @@ ${err.stack}` : "");
             }))).filter(((x) => x.folderId && regex.test(x.name)));
           };
           var _a2;
-            const preciseData = (null == (_a2 = (await searchFiles(searchKeyword, 0, 30, {type: 4})).data) ? void 0 : _a2) || [];
+            const preciseRes = await searchFiles(searchKeyword, 0, 30, {type: 4});
+            if (is115CookieInvalid()) return {results: [], usedPhase2: false};
+            const preciseData = (null == (_a2 = preciseRes == null ? void 0 : preciseRes.data) ? void 0 : _a2) || [];
           const preciseResults = mapAndFilter(preciseData);
             if (preciseResults.length > 0) return {results: preciseResults, usedPhase2: false};
           const numberPart = extractNumberPart(carNum2);
             if (numberPart === searchKeyword) return {results: preciseResults, usedPhase2: false};
-            const fuzzyData = (null == (_a2 = (await searchFiles(numberPart, 0, 30, {type: 4})).data) ? void 0 : _a2) || [];
+            const fuzzyRes = await searchFiles(numberPart, 0, 30, {type: 4});
+            if (is115CookieInvalid()) return {results: [], usedPhase2: true};
+            const fuzzyData = (null == (_a2 = fuzzyRes == null ? void 0 : fuzzyRes.data) ? void 0 : _a2) || [];
             return {results: mapAndFilter(fuzzyData), usedPhase2: true};
         }
         buildRenameTarget(carNum2, originalName) {
+            if (!carNum2 || !originalName) return null;
             const {regex} = codeParse(carNum2);
           const match = regex.exec(originalName);
           if (!match) return null;
@@ -38172,6 +38289,7 @@ ${err.stack}` : "");
           return before + carNum2 + after;
         }
         async autoRenameFiles(carNum2, matchList) {
+            if (is115CookieInvalid()) return;
           try {
               const enableAutoRename = await storageManager.getSetting("enable115AutoRename", NO$1);
             if (enableAutoRename !== YES) return;
@@ -38190,6 +38308,8 @@ ${err.stack}` : "");
               formData[`files_new_name[${fid}]`] = newName;
             });
             const result = await gmHttp.postForm("https://webapi.115.com/files/batch_rename", formData);
+              check115CookieInvalidResponse(result);
+              if (is115CookieInvalid()) return;
             if (result && result.state) {
               Object.entries(renameObj).forEach(([fid, newName]) => {
                 const match = matchList.find((m) => m.folderId === fid);
@@ -38208,10 +38328,20 @@ ${err.stack}` : "");
           show.error(`${carNum2} 匹配失败: ${error.message || "网络错误"}`);
         }
         async checkLoginStatus() {
-          var _a2;
-          if (this.loginStatus === _WangPan115MatchPlugin2.LoginStatus.UNCHECKED) try {
+            if (this.loginStatus !== _WangPan115MatchPlugin2.LoginStatus.UNCHECKED) return;
+            if (is115CookieInvalid()) {
+                this.loginStatus = _WangPan115MatchPlugin2.LoginStatus.LOGGED_OUT;
+                return;
+            }
+            try {
             const testResult = await searchFiles("test");
-            this.loginStatus = (null == (_a2 = testResult.error) ? void 0 : _a2.includes("登录")) ? _WangPan115MatchPlugin2.LoginStatus.LOGGED_OUT : _WangPan115MatchPlugin2.LoginStatus.LOGGED_IN;
+                const loggedOut = is115CookieInvalid() || Boolean(testResult && testResult.error && String(testResult.error).includes("登录"));
+                if (loggedOut) {
+                    mark115CookieInvalid();
+                    this.loginStatus = _WangPan115MatchPlugin2.LoginStatus.LOGGED_OUT;
+                } else {
+                    this.loginStatus = _WangPan115MatchPlugin2.LoginStatus.LOGGED_IN;
+                }
           } catch {
             this.loginStatus = _WangPan115MatchPlugin2.LoginStatus.LOGGED_OUT;
           }
@@ -38227,6 +38357,7 @@ ${err.stack}` : "");
             this.addTag($box2, carNum2, matchList);
           } catch (error) {
             console.error(`搜索失败 [${carNum2}]:`, error);
+              if (is115CookieInvalid()) this.loginStatus = _WangPan115MatchPlugin2.LoginStatus.LOGGED_OUT;
             this.addTag($box2, carNum2, []);
           }
           else this.addTag($box2, carNum2, []);
@@ -38278,6 +38409,12 @@ ${err.stack}` : "");
         return match ? match[1] : cleaned;
       };
       const codeParse = (code) => {
+          if (!code) return {
+              code: "",
+              codes: [],
+              prefix: "",
+              regex: /(?!)/
+          };
         const codes = code.split(/-|_/);
         const sep = "\\s?(0|-|_){0,2}\\s?";
         let pattern = codes.join(sep);
@@ -40279,10 +40416,15 @@ ${err.stack}` : "");
           $("#hasDownBtn").on("click", (async () => this.hasDownOne()));
           $("#hasWatchBtn").on("click", (async () => this.hasWatchOne()));
           $("#magnetSearchBtn").on("click", (() => {
-            let magnetHub = this.getBean("MagnetHubPlugin").createMagnetHub(pageInfo.carNum);
+              const carNum3 = this.getPageInfo().carNum || pageInfo.carNum;
+              if (!carNum3) {
+                  show.error("未获取到番号，无法进行磁力搜索");
+                  return;
+              }
+              let magnetHub = this.getBean("MagnetHubPlugin").createMagnetHub(carNum3);
             layer.open({
               type: 1,
-              title: "磁力搜索 " + pageInfo.carNum,
+                title: "磁力搜索 " + carNum3,
               content: '<div id="magnetHubBox"></div>',
               area: utils.getResponsiveArea(["60%", "80%"]),
               scrollbar: false,
@@ -43116,7 +43258,7 @@ ${err.stack}` : "");
                 return;
               }
               if (message.includes("<span>1005</span>") && message.includes("fc2ppvdb")) return;
-              const errorMessage = `[全局 Promise 异常捕获] ${reason.message || reason}`;
+                    const errorMessage = `[全局 Promise 异常捕获] ${(null == reason ? void 0 : reason.message) || reason}`;
               clog2.error(errorMessage, reason);
               event.preventDefault();
             }));

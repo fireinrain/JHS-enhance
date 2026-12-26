@@ -1,4 +1,5 @@
 import {GM_xmlhttpRequest} from 'vite-plugin-monkey/dist/client';
+import {is115CookieInvalid, check115CookieInvalidResponse, COOKIE_INVALID_ERROR} from './wangpan-115-state.js';
 
 class Req {
     static DEFAULT_GET_RESPONSE_TYPE = "document";
@@ -274,6 +275,19 @@ class Drive115 extends Req {
 }
 
 export class Req115 extends Drive115 {
+    static async request(config) {
+        // Cookie 已失效：直接拒绝，不再请求任何 115 接口
+        if (is115CookieInvalid()) throw new Error(COOKIE_INVALID_ERROR);
+        try {
+            const res = await super.request(config);
+            check115CookieInvalidResponse(res);
+            if (is115CookieInvalid()) throw new Error(COOKIE_INVALID_ERROR);
+            return res;
+        } catch (err) {
+            if (!is115CookieInvalid()) check115CookieInvalidResponse(err);
+            throw err;
+        }
+    }
     static async filesAll(cid, params = {}) {
         const res = await this.files(cid, params);
         const {count, page_size, data} = res;

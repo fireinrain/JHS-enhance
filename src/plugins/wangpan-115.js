@@ -1,6 +1,12 @@
 import { BasePlugin } from '../core/base-plugin.js';
 import { __publicField, isJavBus, isJavDb, currentHref, NO } from '../core/constants.js';
 import { searchFiles } from './wangpan-115-task.js';
+import {
+    is115CookieInvalid,
+    check115CookieInvalidResponse,
+    notify115CookieInvalid,
+    mark115CookieInvalid
+} from './wangpan-115-state.js';
 import {JavPackSubtitle} from './subtitles.js';
 
 class WangPan115Plugin extends BasePlugin {
@@ -275,14 +281,17 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
         const $detail = $('\n            <div class="jhs-match-detail jhs-115-match-detail" id="115-match-table">\n                <table>\n                    <thead>\n                        <tr style="text-align: center">\n                            <th colspan="4">115匹配</th>\n                        </tr>\n                        <tr>\n                            <th>名称</th>\n                            <th>大小</th>\n                            <th>时间</th>\n                            <th>播放</th>\n                        </tr>\n                    </thead>\n                    <tbody>\n                    </tbody>\n                </table>\n            </div>\n        '), $tbody = $detail.find("tbody");
         try {
             const carNum2 = this.getPageInfo().carNum;
-            if (!matchList) {
+            // 详情页可能拿不到番号（例如页面结构变化或特殊影片），此时直接跳过，避免后续 split/toLowerCase 报错
+            if (!carNum2) return;
+            await this.checkLoginStatus();
+            if (this.loginStatus !== _WangPan115MatchPlugin.LoginStatus.LOGGED_OUT && !matchList) {
                 const {results, usedPhase2} = await this._searchFilesWithPhase(carNum2);
                 matchList = results;
                 if (usedPhase2 && matchList.length > 0) {
                     await this.autoRenameFiles(carNum2, matchList);
                 }
             }
-            await this.checkLoginStatus();
+            if (is115CookieInvalid()) this.loginStatus = _WangPan115MatchPlugin.LoginStatus.LOGGED_OUT;
             if (this.loginStatus === _WangPan115MatchPlugin.LoginStatus.LOGGED_OUT) $tbody.append(`<tr><td colspan="4">\n                     <a class='jhs-match-no-login-btn a-info'\n                        data-keyword="${carNum2}"\n                        title="未登录115网盘">未登录</a>\n                 </td></tr>`); else if (matchList.length > 0) {
                 const rowsHtml = matchList.map((match => `\n                <tr>\n                    <td>${match.name}</td>\n                    <td>${this.formatSize(match.size)}</td>\n                    <td>${match.createTime}</td>\n                    <td>\n                        <a href="https://115vod.com/?pickcode=${match.videoId}&share_id=0"\n                           target="_blank"\n                           class="a-success"\n                           title="播放">播放</a>\n                    </td>\n                </tr>\n            `)).join("");
                 $tbody.append(rowsHtml);
@@ -353,6 +362,11 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
     }
     async retryMatch(buttonElement) {
         const $el = $(buttonElement), $box2 = $el.closest(".movie-box, .item"), carNum2 = $el.attr("data-keyword");
+        if (is115CookieInvalid()) {
+            notify115CookieInvalid(true);
+            $el.replaceWith("<a class='jhs-match-error-btn a-info' data-keyword=\"" + carNum2 + "\" title=\"未匹配,点击重试\">未匹配</a>");
+            return;
+        }
         $el.replaceWith("<a class='jhs-match-btn' title=\"匹配中...\">匹配中...</a>");
         try {
             const matchList = await this.searchFiles(carNum2);
@@ -402,6 +416,12 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
         const randomDelay = () => new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 2000));
         for (let i = 0; i < selectedItems.length; i++) {
             const item = selectedItems[i];
+            if (is115CookieInvalid()) {
+                failedCount += selectedItems.length - i;
+                notify115CookieInvalid(true);
+                onProgress && onProgress(i + 1, selectedItems.length, item, "115 Cookie 已失效，已停止");
+                break;
+            }
             try {
                 if (i > 0) {
                     await randomDelay();
@@ -483,6 +503,8 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
                     "fid[0]": deleteId,
                     ignore_warn: "1"
                 });
+                check115CookieInvalidResponse(result);
+                if (is115CookieInvalid()) return 0;
                 if (result && result.state) {
                     return 1;
                 } else {
@@ -498,6 +520,8 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
                     return 0;
                 }
             } catch (e) {
+                check115CookieInvalidResponse(e);
+                if (is115CookieInvalid()) return 0;
                 if (retryCount < maxRetries && this.isRateLimited(e)) {
                     retryCount++;
                     const backoff = (retryCount + 1) * 2000 + Math.random() * 1000;
@@ -513,6 +537,7 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
     }
 
     showDeleteDialog(carNum2, matchList, afterDelete) {
+        if (!carNum2) return;
         const {regex: safeRegex} = codeParse(carNum2);
         const safeMatchList = matchList.filter(m => safeRegex.test(m.name));
         const unsafeCount = matchList.length - safeMatchList.length;
@@ -578,18 +603,30 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
                         groupedByDir[item.dirId].push(item);
                     }
                     for (const [dirId, items] of Object.entries(groupedByDir)) {
+                        if (is115CookieInvalid()) {
+                            notify115CookieInvalid(true);
+                            break;
+                        }
                         if (items.length === totalByDir[dirId]) {
                             const result = await gmHttp.postForm("https://webapi.115.com/rb/delete", {
                                 "fid[0]": dirId,
                                 ignore_warn: "1"
                             });
+                            check115CookieInvalidResponse(result);
+                            if (is115CookieInvalid()) break;
                             result && result.state ? deletedCount++ : console.error(`删除目录失败: ${dirId}`, result);
                         } else {
                             for (const item of items) {
+                                if (is115CookieInvalid()) {
+                                    notify115CookieInvalid(true);
+                                    break;
+                                }
                                 const result = await gmHttp.postForm("https://webapi.115.com/rb/delete", {
                                     "fid[0]": item.folderId,
                                     ignore_warn: "1"
                                 });
+                                check115CookieInvalidResponse(result);
+                                if (is115CookieInvalid()) break;
                                 result && result.state ? deletedCount++ : console.error(`删除文件失败: ${item.folderId}`, result);
                             }
                         }
@@ -626,6 +663,7 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
     }
 
     async _searchFilesWithPhase(carNum2) {
+        if (!carNum2 || is115CookieInvalid()) return {results: [], usedPhase2: false};
         const {regex} = codeParse(carNum2);
         const searchKeyword = carNum2.toLowerCase().replace("fc2-", "");
 
@@ -642,18 +680,23 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
         };
 
         var _a2;
-        const preciseData = (null == (_a2 = (await searchFiles(searchKeyword, 0, 30, {type: 4})).data) ? void 0 : _a2) || [];
+        const preciseRes = await searchFiles(searchKeyword, 0, 30, {type: 4});
+        if (is115CookieInvalid()) return {results: [], usedPhase2: false};
+        const preciseData = (null == (_a2 = preciseRes == null ? void 0 : preciseRes.data) ? void 0 : _a2) || [];
         const preciseResults = mapAndFilter(preciseData);
         if (preciseResults.length > 0) return {results: preciseResults, usedPhase2: false};
 
         const numberPart = extractNumberPart(carNum2);
         if (numberPart === searchKeyword) return {results: preciseResults, usedPhase2: false};
 
-        const fuzzyData = (null == (_a2 = (await searchFiles(numberPart, 0, 30, {type: 4})).data) ? void 0 : _a2) || [];
+        const fuzzyRes = await searchFiles(numberPart, 0, 30, {type: 4});
+        if (is115CookieInvalid()) return {results: [], usedPhase2: true};
+        const fuzzyData = (null == (_a2 = fuzzyRes == null ? void 0 : fuzzyRes.data) ? void 0 : _a2) || [];
         return {results: mapAndFilter(fuzzyData), usedPhase2: true};
     }
 
     buildRenameTarget(carNum, originalName) {
+        if (!carNum || !originalName) return null;
         const {regex} = codeParse(carNum);
         const match = regex.exec(originalName);
         if (!match) return null;
@@ -663,6 +706,7 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
     }
 
     async autoRenameFiles(carNum, matchList) {
+        if (is115CookieInvalid()) return;
         try {
             const enableAutoRename = await storageManager.getSetting("enable115AutoRename", NO);
             if (enableAutoRename !== YES) return;
@@ -681,6 +725,8 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
                 formData[`files_new_name[${fid}]`] = newName;
             });
             const result = await gmHttp.postForm("https://webapi.115.com/files/batch_rename", formData);
+            check115CookieInvalidResponse(result);
+            if (is115CookieInvalid()) return;
             if (result && result.state) {
                 Object.entries(renameObj).forEach(([fid, newName]) => {
                     const match = matchList.find(m => m.folderId === fid);
@@ -698,10 +744,21 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
         show.error(`${carNum2} 匹配失败: ${error.message || "网络错误"}`);
     }
     async checkLoginStatus() {
-        var _a2;
-        if (this.loginStatus === _WangPan115MatchPlugin.LoginStatus.UNCHECKED) try {
+        if (this.loginStatus !== _WangPan115MatchPlugin.LoginStatus.UNCHECKED) return;
+        if (is115CookieInvalid()) {
+            this.loginStatus = _WangPan115MatchPlugin.LoginStatus.LOGGED_OUT;
+            return;
+        }
+        try {
             const testResult = await searchFiles("test");
-            this.loginStatus = (null == (_a2 = testResult.error) ? void 0 : _a2.includes("登录")) ? _WangPan115MatchPlugin.LoginStatus.LOGGED_OUT : _WangPan115MatchPlugin.LoginStatus.LOGGED_IN;
+            const loggedOut = is115CookieInvalid() || Boolean(testResult && testResult.error && String(testResult.error).includes("登录"));
+            if (loggedOut) {
+                // 服务端明确返回登录失效（如「请先登录/请重新登录」）时标记熔断并提示，后续接口不再请求
+                mark115CookieInvalid();
+                this.loginStatus = _WangPan115MatchPlugin.LoginStatus.LOGGED_OUT;
+            } else {
+                this.loginStatus = _WangPan115MatchPlugin.LoginStatus.LOGGED_IN;
+            }
         } catch {
             this.loginStatus = _WangPan115MatchPlugin.LoginStatus.LOGGED_OUT;
         }
@@ -717,6 +774,7 @@ const _WangPan115MatchPlugin = class _WangPan115MatchPlugin extends BasePlugin {
             this.addTag($box2, carNum2, matchList);
         } catch (error) {
             console.error(`搜索失败 [${carNum2}]:`, error);
+            if (is115CookieInvalid()) this.loginStatus = _WangPan115MatchPlugin.LoginStatus.LOGGED_OUT;
             this.addTag($box2, carNum2, []);
         } else this.addTag($box2, carNum2, []);
     }
@@ -763,6 +821,12 @@ const extractNumberPart = (carNum) => {
 };
 
 const codeParse = (code) => {
+    if (!code) return {
+        code: "",
+        codes: [],
+        prefix: "",
+        regex: /(?!)/,
+    };
     const codes = code.split(/-|_/);
     const sep = "\\s?(0|-|_){0,2}\\s?";
 

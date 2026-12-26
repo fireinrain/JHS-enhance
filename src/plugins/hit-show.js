@@ -31,11 +31,8 @@ class HitShowPlugin extends BasePlugin {
     async handlePlayback() {
         if (!window.location.href.includes("rankings/playback")) return;
         let period = new URLSearchParams(window.location.search).get("period");
-        // 原生页面已渲染出热播列表时直接复用，避免接口异常时把原生数据清空
-        if ($(".movie-list .item").length > 0) {
-            this.enhanceNativePage(period);
-            return;
-        }
+        // 原生页面已经渲染出热播列表时，完全交给原生逻辑，不再清空/覆盖页面
+        if ($(".movie-list .item").length > 0) return;
         this.toolBar(period);
         this.hookPage();
         let $movieBox = $(".movie-list");
@@ -64,18 +61,6 @@ class HitShowPlugin extends BasePlugin {
         }
     }
 
-    enhanceNativePage(period) {
-        let $h2 = $("h2.section-title");
-        $h2.length && $h2.contents().first().replaceWith("热播");
-        $h2.css("marginBottom", "0");
-        if (!$("#conditionBox").length) this.toolBar(period);
-        $(".empty-message").remove();
-        try {
-            this.pluginManager.getBean("ListPagePlugin").doFilter();
-        } catch (e) {
-            clog.error("筛选热播列表失败:", e);
-        }
-    }
     toolBar(period) {
         let conditionHtml = `\n            <div class="button-group" style="margin-top:18px">\n                <div class="buttons has-addons" id="conditionBox">\n                    <a style="padding:18px 18px !important;" class="button is-small ${"daily" === period ? "is-info" : ""}" href="/rankings/playback?period=daily">日榜</a>\n                    <a style="padding:18px 18px !important;" class="button is-small ${"weekly" === period ? "is-info" : ""}" href="/rankings/playback?period=weekly">周榜</a>\n                    <a style="padding:18px 18px !important;" class="button is-small ${"monthly" === period ? "is-info" : ""}" href="/rankings/playback?period=monthly">月榜</a>\n                </div>\n            </div>\n        `;
         this.$contentBox.append(conditionHtml);

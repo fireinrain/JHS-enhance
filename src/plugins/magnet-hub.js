@@ -491,7 +491,8 @@ class MagnetHubPlugin extends BasePlugin {
     }
 
     createMagnetHub(keyword) {
-        keyword = keyword.replace("FC2-", "");
+        if (!keyword) return $('<div class="magnet-container"></div>');
+        keyword = String(keyword).trim().replace("FC2-", "");
         const $container = $('<div class="magnet-container"></div>');
         const $tabs = $('<div class="magnet-tabs"></div>');
         const key = "jhs_magnetHub_selectedEngine";
