@@ -162,7 +162,7 @@ const registerDevice = async () => {
     const bodyObj = {
         platform: "android",
         app_version: "official",
-        app_version_number: "1.9.44"
+        app_version_number: "1.9.46"
     };
     const body = JSON.stringify(bodyObj);
     const bodyBytes = utf8Bytes(body);
@@ -222,19 +222,28 @@ const createSignedHeaders = async (method, url, body = null, forceRefresh = fals
     };
 };
 
-const signedGet = async url => {
+// 新版 App 接口（设备签名 X-JD-*）通用 GET：自动附带登录令牌，签名失效时刷新设备重试一次
+const signedAppGet = async url => {
     const request = async (forceRefresh = false) => {
+        const token = localStorage.getItem("jhs_appAuthorization");
         const headers = {
             Accept: "application/json",
+            "accept-language": "zh-TW",
+            ...token ? {authorization: "Bearer " + token} : {},
             ...await createSignedHeaders("GET", url, null, forceRefresh)
         };
         return gmHttp.get(url, null, headers);
     };
     let res = await request(false);
+    let action = res && res.action ? res.action : "";
     if (!res || !res.success) {
-        const action = res && res.action ? res.action : "";
         if (action === "InvalidSignature" || action === "DeviceExpired") res = await request(true);
     }
+    return res;
+};
+
+const signedGet = async url => {
+    const res = await signedAppGet(url);
     if (!res || !res.success) {
         const action = res && res.action ? res.action : "";
         const message = res && res.message ? res.message : "未知错误";
@@ -267,12 +276,7 @@ const javDbApi = {
         return (await signedGet(url)).data.reviews;
     },
     searchMovie: async keyword => {
-        let url = `${apiUrl}/v2/search`, headers = {
-            "user-agent": "Dart/3.5 (dart:io)",
-            "accept-language": "zh-TW",
-            host: "jdforrepam.com",
-            jdsignature: await buildSignature()
-        }, params = {
+        const queryString = new URLSearchParams({
             q: keyword,
             page: 1,
             type: "movie",
@@ -281,17 +285,15 @@ const javDbApi = {
             from_recent: "false",
             movie_filter_by: "all",
             movie_sort_by: "relevance"
-        };
-        return (await gmHttp.get(url, params, headers)).data.movies;
+        }).toString();
+        const res = await signedAppGet(`${apiUrl}/v2/search?${queryString}`);
+        return res && res.data && res.data.movies || [];
     },
     getMovieDetail: async movieId => {
-        let url = `${apiUrl}/v4/movies/${movieId}`, headers = {
-            jdSignature: await buildSignature()
-        };
-        const res = await gmHttp.get(url, null, headers);
-        if (!res.data) {
-            show.error("获取视频详情失败: " + res.message);
-            throw new Error(res.message);
+        const res = await signedAppGet(`${apiUrl}/v4/movies/${movieId}`);
+        if (!res || !res.data) {
+            show.error("获取视频详情失败: " + (res && res.message));
+            throw new Error(res && res.message || "获取视频详情失败");
         }
         const movie = res.data.movie, preview_images = movie.preview_images, imgList = [];
         preview_images.forEach((item => {
@@ -331,20 +333,13 @@ const javDbApi = {
         return dataList;
     },
     getMagnets: async movieId => {
-        let url = `${apiUrl}/v1/movies/${movieId}/magnets`, headers = {
-            jdSignature: await buildSignature()
-        };
-        return (await gmHttp.get(url, null, headers)).data.magnets;
+        const res = await signedAppGet(`${apiUrl}/v1/movies/${movieId}/magnets`);
+        if (!res || !res.data) throw new Error(res && res.message || "获取磁力链接失败");
+        return res.data.magnets;
     },
     playback: async (period = "daily", filter_by = "high_score") => {
-        let url = `${apiUrl}/v1/rankings/playback?period=${period}&filter_by=${filter_by}`, headers = {
-            "user-agent": "Dart/3.5 (dart:io)",
-            "accept-language": "zh-TW",
-            host: "jdforrepam.com",
-            authorization: "Bearer " + localStorage.getItem("jhs_appAuthorization"),
-            jdsignature: await buildSignature()
-        };
-        return await gmHttp.get(url, null, headers);
+        const url = `${apiUrl}/v1/rankings/playback?period=${period}&filter_by=${filter_by}`;
+        return await signedAppGet(url) || {};
     },
     login: async (username, password) => {
         let url = `${apiUrl}/v1/sessions?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}&device_uuid=04b9534d-5118-53de-9f87-2ddded77111e&device_name=iPhone&device_model=iPhone&platform=ios&system_version=17.4&app_version=official&app_version_number=1.9.29&app_channel=official`, headers = {
@@ -356,14 +351,8 @@ const javDbApi = {
         return await gmHttp.post(url, null, headers);
     },
     top250: async (type = "all", type_value = "", page = 1, limit = 40) => {
-        let url = `${apiUrl}/v1/movies/top?start_rank=1&type=${type}&type_value=${type_value}&ignore_watched=false&page=${page}&limit=${limit}`, headers = {
-            "user-agent": "Dart/3.5 (dart:io)",
-            "accept-language": "zh-TW",
-            host: "jdforrepam.com",
-            authorization: "Bearer " + localStorage.getItem("jhs_appAuthorization"),
-            jdsignature: await buildSignature()
-        };
-        return await gmHttp.get(url, null, headers);
+        const url = `${apiUrl}/v1/movies/top?start_rank=1&type=${type}&type_value=${type_value}&ignore_watched=false&page=${page}&limit=${limit}`;
+        return await signedAppGet(url) || {};
     },
     buildSignature: buildSignature,
     markDataListHtml: movies => {

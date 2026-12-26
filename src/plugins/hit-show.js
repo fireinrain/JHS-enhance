@@ -31,6 +31,11 @@ class HitShowPlugin extends BasePlugin {
     async handlePlayback() {
         if (!window.location.href.includes("rankings/playback")) return;
         let period = new URLSearchParams(window.location.search).get("period");
+        // 原生页面已渲染出热播列表时直接复用，避免接口异常时把原生数据清空
+        if ($(".movie-list .item").length > 0) {
+            this.enhanceNativePage(period);
+            return;
+        }
         this.toolBar(period);
         this.hookPage();
         let $movieBox = $(".movie-list");
@@ -56,6 +61,19 @@ class HitShowPlugin extends BasePlugin {
             clog.error("发生错误:", e);
         } finally {
             loadObj.close();
+        }
+    }
+
+    enhanceNativePage(period) {
+        let $h2 = $("h2.section-title");
+        $h2.length && $h2.contents().first().replaceWith("热播");
+        $h2.css("marginBottom", "0");
+        if (!$("#conditionBox").length) this.toolBar(period);
+        $(".empty-message").remove();
+        try {
+            this.pluginManager.getBean("ListPagePlugin").doFilter();
+        } catch (e) {
+            clog.error("筛选热播列表失败:", e);
         }
     }
     toolBar(period) {

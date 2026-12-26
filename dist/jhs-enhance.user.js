@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JHS-enhance
 // @namespace    JHS-enhance
-// @version      3.3.21
+// @version      3.3.23
 // @author       xiebro,fireinrain
 // @description  Jav-鉴黄师 增强脚本。列表页：作品状态标签、一键筛选、新作品检测、演员黑名单过滤；详情页：磁力链接高亮、DMM 多画质预览视频、标题翻译、整合字幕搜索（迅雷+SubTitleCat）并支持 115 直传、多源预览图（javfree/projectjav/javstore）含来源切换；数据：115 网盘目录匹配与多目录选择、云盘备份/恢复、跨 Tab 同步；其他：自动翻页、分类折叠、Top250、以图识图、热门榜单、评论查看、相关清单。支持 JavDB / JavBus / JavSee / SeeJav / FC2 / JavTrailers
 // @license      MIT
@@ -2133,7 +2133,7 @@ System.register("./__entry.js", ['jquery', 'localforage', 'toastify-js', 'blueim
             const bodyObj = {
                 platform: "android",
                 app_version: "official",
-                app_version_number: "1.9.44"
+                app_version_number: "1.9.46"
             };
             const body = JSON.stringify(bodyObj);
             const bodyBytes = utf8Bytes(body);
@@ -2191,19 +2191,26 @@ System.register("./__entry.js", ['jquery', 'localforage', 'toastify-js', 'blueim
                 "X-JD-Sign": sign
             };
         };
-        const signedGet = async (url) => {
+        const signedAppGet = async (url) => {
             const request = async (forceRefresh = false) => {
+                const token = localStorage.getItem("jhs_appAuthorization");
                 const headers = {
                     Accept: "application/json",
+                    "accept-language": "zh-TW",
+                    ...token ? {authorization: "Bearer " + token} : {},
                     ...await createSignedHeaders("GET", url, null, forceRefresh)
                 };
                 return gmHttp.get(url, null, headers);
             };
             let res = await request(false);
+            let action = res && res.action ? res.action : "";
             if (!res || !res.success) {
-                const action = res && res.action ? res.action : "";
                 if (action === "InvalidSignature" || action === "DeviceExpired") res = await request(true);
             }
+            return res;
+        };
+        const signedGet = async (url) => {
+            const res = await signedAppGet(url);
             if (!res || !res.success) {
                 const action = res && res.action ? res.action : "";
                 const message = res && res.message ? res.message : "未知错误";
@@ -2234,12 +2241,7 @@ System.register("./__entry.js", ['jquery', 'localforage', 'toastify-js', 'blueim
             return (await signedGet(url)).data.reviews;
         },
         searchMovie: async (keyword) => {
-          let url = `${apiUrl}/v2/search`, headers = {
-            "user-agent": "Dart/3.5 (dart:io)",
-            "accept-language": "zh-TW",
-            host: "jdforrepam.com",
-            jdsignature: await buildSignature()
-          }, params = {
+            const queryString = new URLSearchParams({
             q: keyword,
             page: 1,
             type: "movie",
@@ -2248,17 +2250,15 @@ System.register("./__entry.js", ['jquery', 'localforage', 'toastify-js', 'blueim
             from_recent: "false",
             movie_filter_by: "all",
             movie_sort_by: "relevance"
-          };
-          return (await gmHttp.get(url, params, headers)).data.movies;
+            }).toString();
+            const res = await signedAppGet(`${apiUrl}/v2/search?${queryString}`);
+            return res && res.data && res.data.movies || [];
         },
         getMovieDetail: async (movieId) => {
-          let url = `${apiUrl}/v4/movies/${movieId}`, headers = {
-            jdSignature: await buildSignature()
-          };
-          const res = await gmHttp.get(url, null, headers);
-          if (!res.data) {
-            show.error("获取视频详情失败: " + res.message);
-            throw new Error(res.message);
+            const res = await signedAppGet(`${apiUrl}/v4/movies/${movieId}`);
+            if (!res || !res.data) {
+                show.error("获取视频详情失败: " + (res && res.message));
+                throw new Error(res && res.message || "获取视频详情失败");
           }
           const movie = res.data.movie, preview_images = movie.preview_images, imgList = [];
           preview_images.forEach(((item) => {
@@ -2297,20 +2297,13 @@ System.register("./__entry.js", ['jquery', 'localforage', 'toastify-js', 'blueim
           return dataList;
         },
         getMagnets: async (movieId) => {
-          let url = `${apiUrl}/v1/movies/${movieId}/magnets`, headers = {
-            jdSignature: await buildSignature()
-          };
-          return (await gmHttp.get(url, null, headers)).data.magnets;
+            const res = await signedAppGet(`${apiUrl}/v1/movies/${movieId}/magnets`);
+            if (!res || !res.data) throw new Error(res && res.message || "获取磁力链接失败");
+            return res.data.magnets;
         },
         playback: async (period = "daily", filter_by = "high_score") => {
-          let url = `${apiUrl}/v1/rankings/playback?period=${period}&filter_by=${filter_by}`, headers = {
-              "user-agent": "Dart/3.5 (dart:io)",
-              "accept-language": "zh-TW",
-              host: "jdforrepam.com",
-              authorization: "Bearer " + localStorage.getItem("jhs_appAuthorization"),
-              jdsignature: await buildSignature()
-          };
-            return await gmHttp.get(url, null, headers);
+            const url = `${apiUrl}/v1/rankings/playback?period=${period}&filter_by=${filter_by}`;
+            return await signedAppGet(url) || {};
         },
         login: async (username, password) => {
             let url = `${apiUrl}/v1/sessions?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}&device_uuid=04b9534d-5118-53de-9f87-2ddded77111e&device_name=iPhone&device_model=iPhone&platform=ios&system_version=17.4&app_version=official&app_version_number=1.9.29&app_channel=official`,
@@ -2323,15 +2316,8 @@ System.register("./__entry.js", ['jquery', 'localforage', 'toastify-js', 'blueim
           return await gmHttp.post(url, null, headers);
         },
         top250: async (type = "all", type_value = "", page = 1, limit = 40) => {
-            let url = `${apiUrl}/v1/movies/top?start_rank=1&type=${type}&type_value=${type_value}&ignore_watched=false&page=${page}&limit=${limit}`,
-                headers = {
-                    "user-agent": "Dart/3.5 (dart:io)",
-                    "accept-language": "zh-TW",
-                    host: "jdforrepam.com",
-                    authorization: "Bearer " + localStorage.getItem("jhs_appAuthorization"),
-                    jdsignature: await buildSignature()
-                };
-          return await gmHttp.get(url, null, headers);
+            const url = `${apiUrl}/v1/movies/top?start_rank=1&type=${type}&type_value=${type_value}&ignore_watched=false&page=${page}&limit=${limit}`;
+            return await signedAppGet(url) || {};
         },
         buildSignature,
         markDataListHtml: (movies) => {
@@ -33939,6 +33925,10 @@ ${value}\r
         async handlePlayback() {
             if (!window.location.href.includes("rankings/playback")) return;
           let period = new URLSearchParams(window.location.search).get("period");
+            if ($(".movie-list .item").length > 0) {
+                this.enhanceNativePage(period);
+                return;
+            }
           this.toolBar(period);
           this.hookPage();
           let $movieBox = $(".movie-list");
@@ -33966,6 +33956,19 @@ ${value}\r
             loadObj.close();
           }
         }
+
+          enhanceNativePage(period) {
+              let $h2 = $("h2.section-title");
+              $h2.length && $h2.contents().first().replaceWith("热播");
+              $h2.css("marginBottom", "0");
+              if (!$("#conditionBox").length) this.toolBar(period);
+              $(".empty-message").remove();
+              try {
+                  this.pluginManager.getBean("ListPagePlugin").doFilter();
+              } catch (e) {
+                  clog.error("筛选热播列表失败:", e);
+              }
+          }
         toolBar(period) {
           let conditionHtml = `
             <div class="button-group" style="margin-top:18px">
